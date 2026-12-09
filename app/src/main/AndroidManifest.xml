@@ -16,6 +16,7 @@
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.SmartExpenseTracker"
+
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -26,3 +27,5 @@
     </application>
 
 </manifest>
+
+    <!--  android:theme="@style/Theme.SmartExpenseTracker" this one can change them  from res theme.xml-->

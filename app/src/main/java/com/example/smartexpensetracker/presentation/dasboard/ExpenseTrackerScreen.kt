@@ -3,6 +3,7 @@ package com.example.smartexpensetracker.presentation.dasboard
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -185,6 +187,8 @@ fun ExpenseTrackerScreen(
                     center = Offset(size.width * 0.95f, size.height * 0.05f)
                 )
             }
+
+
 
             LazyColumn(
                 modifier = Modifier
@@ -408,6 +412,7 @@ fun IncomeExpenseRow() {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
+
     ) {
         StatCard(
             modifier = Modifier.weight(1f),
@@ -452,8 +457,9 @@ fun StatCard(
         shape = RoundedCornerShape(20.dp)
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.padding(14.dp).horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+
         ) {
             Box(
                 modifier = Modifier
@@ -786,3 +792,12 @@ fun BottomNavigationBar(
     }
 }
 
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun AddTransactionPreview() {
+        ExpenseTrackerScreen(
+            onAddClick = {},
+            onViewReportsClick = {},
+            onNavigateTab = {}
+        )
+    }

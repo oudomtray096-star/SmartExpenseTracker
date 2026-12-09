@@ -14,7 +14,8 @@ import com.example.smartexpensetracker.data.local.entity.Transaction
     entities = [
         Account::class,
         CategoryEntity::class,
-        Transaction::class
+        Transaction::class,
+
     ] ,
     version = 1,
     exportSchema = false

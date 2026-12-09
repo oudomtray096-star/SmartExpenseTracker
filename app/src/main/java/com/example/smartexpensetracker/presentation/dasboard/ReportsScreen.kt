@@ -170,18 +170,7 @@ fun ReportsScreen(
     Scaffold(
         containerColor = BgLight,
         bottomBar = {
-            ReportsBottomBar(
-                selectedIndex = 1,
-                onTabSelected = { index ->
-                    val route = when (index) {
-                        0 -> "home"
-                        1 -> "reports"
-                        2 -> "budget"
-                        else -> "settings"
-                    }
-                    onNavigateTab(route)
-                }
-            )
+            BottomNavigationBar()
         }
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
