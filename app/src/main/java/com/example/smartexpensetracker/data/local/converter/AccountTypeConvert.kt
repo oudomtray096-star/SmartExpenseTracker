@@ -1,17 +1,17 @@
 package com.example.smartexpensetracker.data.local.converter
 
-import androidx.room.TypeConverters
+import androidx.room.TypeConverter
 import com.example.smartexpensetracker.data.local.entity.AccountType
 
-class AccountTypeConvert{
+class AccountTypeConvert {
 
-    @TypeConverters
-    fun fromAccountType(accountType: AccountType): String{
+    @TypeConverter
+    fun fromAccountType(accountType: AccountType): String {
         return accountType.name
     }
 
-    @TypeConverters
-    fun toAccountType(value: String) : AccountType{
+    @TypeConverter
+    fun toAccountType(value: String): AccountType {
         return AccountType.valueOf(value)
     }
 }

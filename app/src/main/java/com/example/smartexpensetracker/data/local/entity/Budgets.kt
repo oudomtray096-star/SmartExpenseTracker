@@ -16,8 +16,8 @@ enum class BudgetPeriod{
 @Entity(tableName = "budgets",
     foreignKeys = [
         ForeignKey(
-            entity = Account::class,
-            parentColumns = ["id"],
+            entity = UserEntity::class,
+            parentColumns = ["userId"],
             childColumns = ["userId"],
             onDelete = ForeignKey.CASCADE
         ),
@@ -34,7 +34,7 @@ enum class BudgetPeriod{
     )
 data class Budgets(
     @PrimaryKey(autoGenerate = true)
-    val budgetId : Int,
+    val budgetId : Int = 0,
 
     val userId : Int,
 

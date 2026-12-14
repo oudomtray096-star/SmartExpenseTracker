@@ -4,15 +4,15 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.smartexpensetracker.data.local.converter.TransactionType
 
-
-
-@Entity(tableName = "transactions",
-    foreignKeys = [ // it tells room that this table has relation with other tables
+@Entity(
+    tableName = "transactions",
+    foreignKeys = [
         ForeignKey(
-            entity = Account::class,//Specifies which Entity is the parent table.
-            parentColumns = ["id"] ,// primary key
-            childColumns = ["userId"],// Foreig key
+            entity = UserEntity::class,
+            parentColumns = ["userId"],
+            childColumns = ["userId"],
             onDelete = ForeignKey.CASCADE
         ),
         ForeignKey(
@@ -20,26 +20,37 @@ import androidx.room.PrimaryKey
             parentColumns = ["categoryId"],
             childColumns = ["categoryId"],
             onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = Account::class,
+            parentColumns = ["id"],
+            childColumns = ["accountId"],
+            onDelete = ForeignKey.CASCADE
         )
     ],
     indices = [
         Index("userId"),
-        Index("categoryId")
+        Index("categoryId"),
+        Index("accountId")
     ]
-    )
-data class Transaction (
-
+)
+data class Transaction(
     @PrimaryKey(autoGenerate = true)
-    val transactionId: Int,
+    val transactionId: Int = 0,
 
     val userId: Int,
 
-    val categoryId : Int,
+    val categoryId: Int,
+
+    val accountId: Int,
 
     val amount: Long,
 
+    val transactionType: TransactionType,
+
     val description: String,
 
-    val date: Long = System.currentTimeMillis()
+    val note: String? = null,
 
+    val date: Long = System.currentTimeMillis()
 )

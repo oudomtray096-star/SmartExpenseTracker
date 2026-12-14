@@ -10,66 +10,25 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.lifecycle.lifecycleScope
-import androidx.room.Room
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.serialization.Serializable
 
-import com.example.smartexpensetracker.data.local.database.AppDatabase
+import com.example.smartexpensetracker.presentation.budget.BudgetTestScreen
 import com.example.smartexpensetracker.presentation.dasboard.ExpenseTrackerScreen as ExpenseTrackerUI
 import com.example.smartexpensetracker.presentation.dasboard.ReportsScreen as ReportsUI
 
-// Navigation destinations
 @Serializable
 data object HomeDestination
 
 @Serializable
 data object ReportsDestination
-
-
+@Serializable
+data object BudgetDestination
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        val db = Room.databaseBuilder(
-            applicationContext,
-            AppDatabase::class.java,
-            "expense_database"
-        ).build()
-
-        // Test Room Database
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val sqliteDb = db.openHelper.writableDatabase
-
-                android.util.Log.d(
-                    "ROOM_TEST",
-                    "Database opened successfully!"
-                )
-
-                val cursor = sqliteDb.query(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                )
-
-                cursor.use {
-                    while (it.moveToNext()) {
-                        android.util.Log.d(
-                            "ROOM_TEST",
-                            "Table: ${it.getString(0)}"
-                        )
-                    }
-                }
-
-            } catch (e: Exception) {
-                android.util.Log.e(
-                    "ROOM_TEST",
-                    "Database failed!",
-                    e
-                )
-            }
-        }
 
         setContent {
             MaterialTheme {
@@ -87,66 +46,50 @@ fun SmartExpenseNavigation() {
 
     NavHost(
         navController = navController,
-        startDestination = HomeDestination
+        startDestination = BudgetDestination // Temporary testing
     ) {
 
         composable<HomeDestination> {
             ExpenseTrackerUI(
                 onAddClick = {
-                    // TODO: Navigate to Add Transaction
+                    // TODO
                 },
-
                 onViewReportsClick = {
                     navController.navigateTab(ReportsDestination)
                 },
-
                 onNavigateTab = { route ->
-
                     when (route.lowercase()) {
-
-                        "home" -> {
-                            navController.navigateTab(HomeDestination)
-                        }
-
-                        "reports" -> {
-                            navController.navigateTab(ReportsDestination)
-                        }
+                        "home" -> navController.navigateTab(HomeDestination)
+                        "reports" -> navController.navigateTab(ReportsDestination)
                     }
                 }
             )
         }
 
         composable<ReportsDestination> {
-
             ReportsUI(
                 onNavigateTab = { route ->
-
                     when (route.lowercase()) {
-
-                        "home" -> {
-                            navController.navigateTab(HomeDestination)
-                        }
-
-                        "reports" -> {
-                            navController.navigateTab(ReportsDestination)
-                        }
+                        "home" -> navController.navigateTab(HomeDestination)
+                        "reports" -> navController.navigateTab(ReportsDestination)
                     }
                 }
             )
+        }
+
+        // Temporary Budget testing screen
+        composable<BudgetDestination> {
+            BudgetTestScreen()
         }
     }
 }
 
 
-// Reusable Navigation Function
 private fun <T : Any> NavHostController.navigateTab(route: T) {
-
     navigate(route) {
-
         popUpTo<HomeDestination> {
             saveState = true
         }
-
         launchSingleTop = true
         restoreState = true
     }

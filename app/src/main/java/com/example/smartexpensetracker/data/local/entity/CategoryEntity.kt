@@ -1,18 +1,17 @@
 package com.example.smartexpensetracker.data.local.entity
 
-import androidx.compose.ui.graphics.Color
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.smartexpensetracker.data.local.converter.CategoryType
 
-
-// Entity is a database table structure
-@Entity(tableName = "categories",
+@Entity(
+    tableName = "categories",
     foreignKeys = [
         ForeignKey(
-            entity = Account::class,
-            parentColumns = ["id"],
+            entity = UserEntity::class,
+            parentColumns = ["userId"],
             childColumns = ["userId"],
             onDelete = ForeignKey.CASCADE
         )
@@ -20,20 +19,18 @@ import androidx.room.PrimaryKey
     indices = [
         Index("userId")
     ]
-
-    )
+)
 data class CategoryEntity(
-
     @PrimaryKey(autoGenerate = true)
-    val categoryId: Int,
+    val categoryId: Int = 0,
 
     val categoryName: String,
 
     val userId: Int,
 
+    val type: CategoryType = CategoryType.EXPENSE,
+
     val icon: String? = null,
 
     val color: String? = null
-
-
 )
