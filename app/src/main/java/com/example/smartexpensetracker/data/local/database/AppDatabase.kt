@@ -11,6 +11,7 @@ import com.example.smartexpensetracker.data.local.dao.AccountDao
 import com.example.smartexpensetracker.data.local.dao.BudgetDao
 import com.example.smartexpensetracker.data.local.dao.CategoryDao
 import com.example.smartexpensetracker.data.local.dao.TransactionDao
+import com.example.smartexpensetracker.data.local.dao.UserDao
 import com.example.smartexpensetracker.data.local.entity.Account
 import com.example.smartexpensetracker.data.local.entity.Budgets
 import com.example.smartexpensetracker.data.local.entity.CategoryEntity
@@ -42,6 +43,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
 
     abstract fun transactionDao(): TransactionDao
+
+    abstract fun userDao(): UserDao
 
     companion object {
 

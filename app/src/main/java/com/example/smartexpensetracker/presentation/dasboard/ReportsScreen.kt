@@ -7,11 +7,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,21 +32,20 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,9 +69,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.smartexpensetracker.core.common.formatCompactCurrency
 
 // --- Data Models ---
 data class MonthlySpendingPoint(
@@ -100,11 +97,9 @@ data class RecentReportRow(
 )
 
 // --- Shared Theme Colors ---
-
- val PurpleSoft = Color(0xFFECE9FC)
+val PurpleSoft = Color(0xFFECE9FC)
 val PurpleBar = Color(0xFF7A63F7)
- val PurpleBarLight = Color(0xFFDAD5FA)
-
+val PurpleBarLight = Color(0xFFDAD5FA)
 
 @Composable
 fun ReportsScreen(
@@ -168,10 +163,7 @@ fun ReportsScreen(
     }
 
     Scaffold(
-        containerColor = BgLight,
-        bottomBar = {
-            BottomNavigationBar()
-        }
+        containerColor = BgLight
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -205,7 +197,12 @@ fun ReportsScreen(
                 }
                 item { ReportsIncomeExpenseRow() }
                 item { SpendingOverviewCard(points = monthlyData) }
-                item { CategoryAndInsightsRow(categories = categories) }
+                item { ExpenseByCategoryCard(categories = categories) }
+                item {
+                    ReportSmartInsightCard(
+                        message = "Food & Drink is your largest expense category at 35% ($192.50). Setting a category budget could save you up to $70 this month!"
+                    )
+                }
                 item { RecentReportsCard(reports = recentReports) }
             }
         }
@@ -344,7 +341,7 @@ fun ReportsIncomeExpenseRow() {
         SummaryMetricCard(
             modifier = Modifier.weight(1f),
             title = "Total Income",
-            amount = "$1,800.00",
+            amount = formatCompactCurrency(1800.0),
             trend = "↑ +8% vs last month",
             trendColor = GreenIncome,
             icon = Icons.Default.ArrowDownward,
@@ -355,7 +352,7 @@ fun ReportsIncomeExpenseRow() {
         SummaryMetricCard(
             modifier = Modifier.weight(1f),
             title = "Total Expense",
-            amount = "$550.00",
+            amount = formatCompactCurrency(550.0),
             trend = "↑ +12% vs last month",
             trendColor = RedExpense,
             icon = Icons.Default.ArrowUpward,
@@ -475,7 +472,7 @@ fun SpendingOverviewCard(points: List<MonthlySpendingPoint>) {
                 val maxVal = 2000f
 
                 val yLevels = listOf(0f, 500f, 1000f, 1500f, 2000f)
-                val yLabels = listOf("$0", "$0.5k", "$1k", "$1.5k", "$2k")
+                val yLabels = listOf("$0", "$500", "$1k", "$1.5k", "$2k")
 
                 yLevels.forEachIndexed { idx, value ->
                     val y = topPadding + chartHeight * (1f - value / maxVal)
@@ -607,207 +604,218 @@ private fun LegendDot(color: Color, label: String) {
 }
 
 @Composable
-fun CategoryAndInsightsRow(categories: List<ReportCategoryItem>) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Max),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+fun ExpenseByCategoryCard(categories: List<ReportCategoryItem>) {
+    Surface(
+        color = Color.White,
+        shape = RoundedCornerShape(22.dp),
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Surface(
-            color = Color.White,
-            shape = RoundedCornerShape(22.dp),
-            shadowElevation = 2.dp,
-            modifier = Modifier
-                .weight(1.65f)
-                .fillMaxHeight()
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.PieChart,
                         contentDescription = null,
                         tint = PurplePrimary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Expense by Category",
-                        fontSize = 14.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = "5 Categories",
+                    fontSize = 12.sp,
+                    color = TextSecondary
+                )
+            }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier.size(105.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier.size(86.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokeWidth = 17.dp.toPx()
-                            var startAngle = -90f
-                            categories.forEach { cat ->
-                                val sweep = (cat.percentage / 100f) * 360f
-                                drawArc(
-                                    color = cat.color,
-                                    startAngle = startAngle,
-                                    sweepAngle = sweep,
-                                    useCenter = false,
-                                    topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
-                                    size = Size(size.width - strokeWidth, size.height - strokeWidth),
-                                    style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                                )
-                                startAngle += sweep
-                            }
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokeWidth = 20.dp.toPx()
+                        var startAngle = -90f
+                        categories.forEach { cat ->
+                            val sweep = (cat.percentage / 100f) * 360f
+                            drawArc(
+                                color = cat.color,
+                                startAngle = startAngle,
+                                sweepAngle = sweep,
+                                useCenter = false,
+                                topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
+                                size = Size(size.width - strokeWidth, size.height - strokeWidth),
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                            )
+                            startAngle += sweep
                         }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "$550",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Total",
+                            fontSize = 10.sp,
+                            color = TextSecondary
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    categories.forEach { cat ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(cat.color)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "$550",
-                                fontSize = 13.sp,
+                                text = cat.name,
+                                fontSize = 12.sp,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "${cat.percentage}%",
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
-                            Text(
-                                text = "Total",
-                                fontSize = 9.sp,
-                                color = TextSecondary
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        categories.forEach { cat ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = cat.icon,
-                                    contentDescription = null,
-                                    tint = cat.color,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = cat.name,
-                                    fontSize = 10.sp,
-                                    color = TextPrimary,
-                                    maxLines = 1,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "${cat.percentage}%",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
-                                )
-                            }
                         }
                     }
                 }
-            }
-        }
-
-        Surface(
-            color = Color.White,
-            shape = RoundedCornerShape(22.dp),
-            shadowElevation = 2.dp,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-        ) {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.Lightbulb,
-                        contentDescription = null,
-                        tint = PurplePrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Insights",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                }
-
-                InsightBox(
-                    icon = Icons.AutoMirrored.Filled.TrendingUp,
-                    iconTint = PurplePrimary,
-                    iconBg = PurpleSoft,
-                    text = "Your spending increased by 12% compared to last month."
-                )
-                InsightBox(
-                    icon = Icons.Default.CheckCircle,
-                    iconTint = GreenIncome,
-                    iconBg = GreenBgLight,
-                    text = "You saved $120.00 this month!"
-                )
-                InsightBox(
-                    icon = Icons.Default.Star,
-                    iconTint = Color(0xFFFFB020),
-                    iconBg = Color(0xFFFFF6E0),
-                    text = "Food & Drink is your top spending category (35%)."
-                )
             }
         }
     }
 }
 
 @Composable
-private fun InsightBox(
-    icon: ImageVector,
-    iconTint: Color,
-    iconBg: Color,
-    text: String
+fun ReportSmartInsightCard(
+    message: String,
+    onActionClick: () -> Unit = {}
 ) {
     Surface(
-        color = BgLight,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = Color(0xFFF4F0FF),
+        shadowElevation = 2.dp
     ) {
-        Row(
-            modifier = Modifier.padding(8.dp),
-            verticalAlignment = Alignment.Top
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(iconBg),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(12.dp)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFFF8E1)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lightbulb,
+                            contentDescription = "Insight",
+                            tint = Color(0xFFF59E0B),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = "💡 AI Financial Insight",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1F1D2B)
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFE9E2FF)
+                ) {
+                    Text(
+                        text = "Top Advice",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF7047EB),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
-            Spacer(modifier = Modifier.width(6.dp))
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             Text(
-                text = text,
-                fontSize = 9.5.sp,
-                lineHeight = 13.sp,
-                color = TextPrimary
+                text = message,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFF374151)
             )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Button(
+                onClick = onActionClick,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7047EB)),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.height(38.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Set Category Budget",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Action",
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -835,166 +843,77 @@ fun RecentReportsCard(reports: List<RecentReportRow>) {
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Recent Reports",
+                        text = "Category Report Summary",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable { }
-                ) {
-                    Text(
-                        text = "View All",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = PurplePrimary
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = PurplePrimary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = TextSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            reports.forEachIndexed { index, report ->
+            reports.forEachIndexed { index, item ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { }
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
-                            .background(report.iconBg),
+                            .background(item.iconBg),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = report.icon,
-                            contentDescription = report.title,
-                            tint = report.iconTint,
+                            imageVector = item.icon,
+                            contentDescription = item.title,
+                            tint = item.iconTint,
                             modifier = Modifier.size(18.dp)
                         )
                     }
+
                     Spacer(modifier = Modifier.width(12.dp))
+
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = report.title,
+                            text = item.title,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
                         Text(
-                            text = report.subtitle,
+                            text = item.subtitle,
                             fontSize = 11.sp,
                             color = TextSecondary
                         )
                     }
+
                     Text(
-                        text = report.amount,
+                        text = item.amount,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = TextSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
                 }
-                if (index < reports.lastIndex) {
+
+                if (index < reports.size - 1) {
                     HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
                         thickness = 0.5.dp,
-                        color = Color(0xFFECEEF5)
+                        color = Color(0xFFF0F0F5)
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-fun ReportsBottomBar(
-    selectedIndex: Int,
-    onTabSelected: (Int) -> Unit
-) {
-    val items = listOf(
-        Pair("Home", Icons.Default.Home),
-        Pair("Reports", Icons.Default.BarChart),
-        Pair("Budget", Icons.Default.AccountBalanceWallet),
-        Pair("Settings", Icons.Default.Settings)
-    )
-
-    Surface(
-        color = Color.White,
-        shadowElevation = 12.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items.forEachIndexed { index, (label, icon) ->
-                val isSelected = selectedIndex == index
-                val color = if (isSelected) PurplePrimary else TextSecondary
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .clickable { onTabSelected(index) }
-                        .padding(horizontal = 12.dp)
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = color,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = label,
-                        fontSize = 11.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = color
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    if (isSelected) {
-                        Box(
-                            modifier = Modifier
-                                .width(28.dp)
-                                .height(2.5.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(PurplePrimary)
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.height(2.5.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Preview(name = "Tecno Pova 5",
-    device = "spec:width=1080px,height=2460px,dpi=396",
-    showSystemUi = true)
-@Composable
-fun PreviewReportsScreen() {
-    MaterialTheme {
-        ReportsScreen()
     }
 }

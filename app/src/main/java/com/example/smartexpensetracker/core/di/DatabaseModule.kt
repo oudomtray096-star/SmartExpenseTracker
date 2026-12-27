@@ -6,6 +6,7 @@ import com.example.smartexpensetracker.data.local.dao.AccountDao
 import com.example.smartexpensetracker.data.local.dao.BudgetDao
 import com.example.smartexpensetracker.data.local.dao.CategoryDao
 import com.example.smartexpensetracker.data.local.dao.TransactionDao
+import com.example.smartexpensetracker.data.local.dao.UserDao
 import com.example.smartexpensetracker.data.local.database.AppDatabase
 import dagger.Module
 import dagger.Provides
@@ -59,5 +60,12 @@ object DatabaseModule {
         database: AppDatabase
     ): TransactionDao {
         return database.transactionDao()
+    }
+
+    @Provides
+    fun provideUserDao(
+        database: AppDatabase
+    ): UserDao {
+        return database.userDao()
     }
 }

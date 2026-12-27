@@ -27,16 +27,16 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DirectionsBus
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,7 +46,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -63,10 +61,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.smartexpensetracker.core.common.formatCompactCurrency
 
 // --- Data Models ---
 data class ExpenseCategory(
@@ -90,13 +87,13 @@ data class TransactionItem(
 val BgLight = Color(0xFFF6F7FB)
 val TextPrimary = Color(0xFF1E1E2D)
 val TextSecondary = Color(0xFF7A7E9A)
-val PurplePrimary = Color(0xFF5D46E8)
-val PurpleGradientStart = Color(0xFF7A63F7)
-val PurpleGradientEnd = Color(0xFF563ED8)
-val GreenIncome = Color(0xFF28A76E)
-val GreenBgLight = Color(0xFFEAF7F0)
-val RedExpense = Color(0xFFE54D5E)
-val RedBgLight = Color(0xFFFCEEEF)
+val PurplePrimary = Color(0xFF7047EB)
+val PurpleGradientStart = Color(0xFF6B4EE6)
+val PurpleGradientEnd = Color(0xFF9066FF)
+val GreenIncome = Color(0xFF10B981)
+val GreenBgLight = Color(0xFFE6F7ED)
+val RedExpense = Color(0xFFEF4444)
+val RedBgLight = Color(0xFFFDE8E8)
 
 // --- Main Screen ---
 @Composable
@@ -107,11 +104,11 @@ fun ExpenseTrackerScreen(
 ) {
     val categories = remember {
         listOf(
-            ExpenseCategory("Food & Drink", 35, "$192.50", Color(0xFF735BF2)),
-            ExpenseCategory("Transportation", 25, "$137.50", Color(0xFF3E8BF7)),
+            ExpenseCategory("Food & Drink", 35, "$192.50", Color(0xFF7047EB)),
+            ExpenseCategory("Transportation", 25, "$137.50", Color(0xFF3B82F6)),
             ExpenseCategory("Shopping", 20, "$110.00", Color(0xFFFF9838)),
-            ExpenseCategory("Entertainment", 15, "$82.50", Color(0xFF43B97F)),
-            ExpenseCategory("Others", 5, "$27.50", Color(0xFFA5B4CB))
+            ExpenseCategory("Entertainment", 15, "$82.50", Color(0xFF10B981)),
+            ExpenseCategory("Others", 5, "$27.50", Color(0xFF6B7280))
         )
     }
 
@@ -123,8 +120,8 @@ fun ExpenseTrackerScreen(
                 "-$5.50",
                 false,
                 Icons.Default.Restaurant,
-                Color(0xFF5D46E8),
-                Color(0xFFECE9FC)
+                Color(0xFF7047EB),
+                Color(0xFFF3EFFF)
             ),
             TransactionItem(
                 "Bus Ticket",
@@ -132,8 +129,8 @@ fun ExpenseTrackerScreen(
                 "-$1.25",
                 false,
                 Icons.Default.DirectionsBus,
-                Color(0xFF3E8BF7),
-                Color(0xFFE5F0FE)
+                Color(0xFF3B82F6),
+                Color(0xFFEFF6FF)
             ),
             TransactionItem(
                 "Shoes",
@@ -142,12 +139,12 @@ fun ExpenseTrackerScreen(
                 false,
                 Icons.Default.ShoppingBag,
                 Color(0xFFFF9838),
-                Color(0xFFFFF1E3)
+                Color(0xFFFFF7ED)
             ),
             TransactionItem(
                 "Freelance Payment",
                 "Dec 3, 2026 • 03:10 PM",
-                "+$200.00",
+                "+$200",
                 true,
                 Icons.Default.ArrowDownward,
                 GreenIncome,
@@ -158,12 +155,6 @@ fun ExpenseTrackerScreen(
 
     Scaffold(
         containerColor = BgLight,
-        bottomBar = {
-            BottomNavigationBar(
-                onNavigateTab = onNavigateTab,
-                onViewReportsClick = onViewReportsClick
-            )
-        },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAddClick,
@@ -179,7 +170,6 @@ fun ExpenseTrackerScreen(
         }
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
-            // Subtle Top-Right Decorative Wave/Blob
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawCircle(
                     color = Color(0xFFECE9FC).copy(alpha = 0.6f),
@@ -187,8 +177,6 @@ fun ExpenseTrackerScreen(
                     center = Offset(size.width * 0.95f, size.height * 0.05f)
                 )
             }
-
-
 
             LazyColumn(
                 modifier = Modifier
@@ -206,6 +194,11 @@ fun ExpenseTrackerScreen(
                     ExpenseOverviewSection(
                         categories = categories,
                         onViewDetailsClick = onViewReportsClick
+                    )
+                }
+                item {
+                    SmartInsightCard(
+                        message = "You spent $230 on Food & Drinks this month. Setting a $300 budget limit can save you up to $70!"
                     )
                 }
                 item { RecentTransactionsSection(transactions = transactions) }
@@ -249,7 +242,7 @@ fun TopAppBarSection() {
         }
 
         Box(contentAlignment = Alignment.TopEnd) {
-            IconButton(onClick = { /* Notifications */ }) {
+            IconButton(onClick = { }) {
                 Icon(
                     imageVector = Icons.Outlined.Notifications,
                     contentDescription = "Notifications",
@@ -289,6 +282,7 @@ fun GreetingSection() {
 @Composable
 fun BalanceCard() {
     var isBalanceVisible by remember { mutableStateOf(true) }
+    val totalBalance = 1250.0
 
     Box(
         modifier = Modifier
@@ -325,7 +319,6 @@ fun BalanceCard() {
                     )
                 }
 
-                // Period Dropdown Pill
                 Surface(
                     color = Color.White.copy(alpha = 0.18f),
                     shape = RoundedCornerShape(16.dp)
@@ -360,20 +353,19 @@ fun BalanceCard() {
             ) {
                 Column {
                     Text(
-                        text = if (isBalanceVisible) "$1,250.00" else "••••••••",
+                        text = if (isBalanceVisible) formatCompactCurrency(totalBalance) else "••••••••",
                         color = Color.White,
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "↑ +$120.00 vs last month",
+                        text = "↑ +$120 vs last month",
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 12.sp
                     )
                 }
 
-                // Mini Trend Sparkline
                 Canvas(
                     modifier = Modifier
                         .width(120.dp)
@@ -412,29 +404,28 @@ fun IncomeExpenseRow() {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
-
     ) {
         StatCard(
             modifier = Modifier.weight(1f),
             title = "Total Income",
-            amount = "$1,800.00",
+            amount = formatCompactCurrency(1800.0),
             trend = "↑ +8%",
             trendColor = GreenIncome,
             icon = Icons.Default.ArrowDownward,
             iconColor = GreenIncome,
-            iconBg = Color(0xFFD6F3E4),
-            cardBg = GreenBgLight
+            iconBg = Color(0xFFE6F7ED),
+            cardBg = Color.White
         )
         StatCard(
             modifier = Modifier.weight(1f),
             title = "Total Expense",
-            amount = "$550.00",
+            amount = formatCompactCurrency(550.0),
             trend = "↑ +12%",
             trendColor = RedExpense,
             icon = Icons.Default.ArrowUpward,
             iconColor = RedExpense,
-            iconBg = Color(0xFFFAD8DC),
-            cardBg = RedBgLight
+            iconBg = Color(0xFFFDE8E8),
+            cardBg = Color.White
         )
     }
 }
@@ -454,12 +445,14 @@ fun StatCard(
     Surface(
         modifier = modifier,
         color = cardBg,
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = 1.dp
     ) {
         Row(
-            modifier = Modifier.padding(14.dp).horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-
+            modifier = Modifier
+                .padding(14.dp)
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
@@ -498,125 +491,212 @@ fun StatCard(
 @Composable
 fun ExpenseOverviewSection(
     categories: List<ExpenseCategory>,
-    onViewDetailsClick: () -> Unit = {}
+    onViewDetailsClick: () -> Unit
 ) {
-    Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Expense Overview",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-            )
+    Surface(
+        color = Color.White,
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable { onViewDetailsClick() }
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "View Details",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = PurplePrimary
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = PurplePrimary,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Donut Chart
-            Box(
-                modifier = Modifier.size(135.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeWidth = 26.dp.toPx()
-                    var startAngle = -90f
-                    categories.forEach { category ->
-                        val sweepAngle = (category.percentage / 100f) * 360f
-                        drawArc(
-                            color = category.color,
-                            startAngle = startAngle,
-                            sweepAngle = sweepAngle,
-                            useCenter = false,
-                            topLeft = Offset(strokeWidth / 2, strokeWidth / 2),
-                            size = Size(size.width - strokeWidth, size.height - strokeWidth),
-                            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                        )
-                        startAngle += sweepAngle
-                    }
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column {
                     Text(
-                        text = "$550",
-                        fontSize = 18.sp,
+                        text = "Expense Overview",
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Total",
+                        text = "Monthly category breakdown",
                         fontSize = 12.sp,
                         color = TextSecondary
                     )
                 }
+
+                Row(
+                    modifier = Modifier.clickable { onViewDetailsClick() },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Details",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PurplePrimary
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Details",
+                        tint = PurplePrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Legend Breakdown
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            // Multi-segment Category Progress Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
             ) {
+                categories.forEach { category ->
+                    Box(
+                        modifier = Modifier
+                            .weight(category.percentage.toFloat())
+                            .fillMaxSize()
+                            .background(category.color)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Category Items List
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 categories.forEach { category ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(category.color)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = category.name,
-                            fontSize = 12.sp,
-                            color = TextPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "${category.percentage}%",
-                            fontSize = 12.sp,
-                            color = TextSecondary,
-                            modifier = Modifier.width(34.dp),
-                            textAlign = TextAlign.End
-                        )
-                        Text(
-                            text = category.amount,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary,
-                            modifier = Modifier.width(56.dp),
-                            textAlign = TextAlign.End
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(category.color)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = category.name,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = TextPrimary
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = category.amount,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "${category.percentage}%",
+                                fontSize = 12.sp,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SmartInsightCard(
+    message: String,
+    onActionClick: () -> Unit = {}
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = Color(0xFFF4F0FF),
+        shadowElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFFF8E1)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lightbulb,
+                            contentDescription = "Insight",
+                            tint = Color(0xFFF59E0B),
+                            modifier = Modifier.size(24.dp)
                         )
                     }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = "💡 Smart AI Insight",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1F1D2B)
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFE9E2FF)
+                ) {
+                    Text(
+                        text = "Recommendation",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF7047EB),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = message,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFF374151)
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Button(
+                onClick = onActionClick,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7047EB)),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.height(38.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Set Category Budget",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Action",
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
                 }
             }
         }
@@ -637,82 +717,31 @@ fun RecentTransactionsSection(transactions: List<TransactionItem>) {
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable { /* See All */ }
-            ) {
-                Text(
-                    text = "See All",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = PurplePrimary
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = PurplePrimary,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
+            Text(
+                text = "See All",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = PurplePrimary,
+                modifier = Modifier.clickable { }
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
         Surface(
             color = Color.White,
-            shape = RoundedCornerShape(20.dp),
-            shadowElevation = 2.dp
+            shape = RoundedCornerShape(24.dp),
+            shadowElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(vertical = 8.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 transactions.forEachIndexed { index, item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(item.iconBg),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.title,
-                                tint = item.iconTint,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = item.title,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = item.dateTime,
-                                fontSize = 12.sp,
-                                color = TextSecondary
-                            )
-                        }
-                        Text(
-                            text = item.amount,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (item.isIncome) GreenIncome else RedExpense
-                        )
-                    }
-                    if (index < transactions.lastIndex) {
+                    TransactionRow(item = item)
+                    if (index < transactions.size - 1) {
                         HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            modifier = Modifier.padding(vertical = 10.dp),
                             thickness = 0.5.dp,
-                            color = Color(0xFFECEEF5)
+                            color = Color(0xFFF0F0F5)
                         )
                     }
                 }
@@ -722,82 +751,48 @@ fun RecentTransactionsSection(transactions: List<TransactionItem>) {
 }
 
 @Composable
-fun BottomNavigationBar(
-    onNavigateTab: (String) -> Unit = {},
-    onViewReportsClick: () -> Unit = {}
-) {
-    var selectedIndex by remember { mutableIntStateOf(0) }
-    val items = listOf(
-        Pair("Home", Icons.Default.Home),
-        Pair("Reports", Icons.Default.BarChart),
-        Pair("Budget", Icons.Default.AccountBalanceWallet),
-        Pair("Settings", Icons.Default.Settings)
-    )
-
-    Surface(
-        color = Color.White,
-        shadowElevation = 12.dp
+fun TransactionRow(item: TransactionItem) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(item.iconBg),
+            contentAlignment = Alignment.Center
         ) {
-            items.forEachIndexed { index, (label, icon) ->
-                val isSelected = selectedIndex == index
-                val color = if (isSelected) PurplePrimary else TextSecondary
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .clickable {
-                            selectedIndex = index
-                            if (label.equals("Reports", ignoreCase = true)) {
-                                onViewReportsClick()
-                            }
-                            onNavigateTab(label)
-                        }
-                        .padding(horizontal = 12.dp)
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = color,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = label,
-                        fontSize = 11.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = color
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    if (isSelected) {
-                        Box(
-                            modifier = Modifier
-                                .width(28.dp)
-                                .height(2.5.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(PurplePrimary)
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.height(2.5.dp))
-                    }
-                }
-            }
+            Icon(
+                imageVector = item.icon,
+                contentDescription = item.title,
+                tint = item.iconTint,
+                modifier = Modifier.size(20.dp)
+            )
         }
-    }
-}
 
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun AddTransactionPreview() {
-        ExpenseTrackerScreen(
-            onAddClick = {},
-            onViewReportsClick = {},
-            onNavigateTab = {}
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = item.dateTime,
+                fontSize = 12.sp,
+                color = TextSecondary
+            )
+        }
+
+        Text(
+            text = item.amount,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (item.isIncome) GreenIncome else TextPrimary
         )
     }
+}
