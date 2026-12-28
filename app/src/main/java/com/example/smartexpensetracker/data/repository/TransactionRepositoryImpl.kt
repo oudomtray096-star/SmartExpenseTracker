@@ -1,5 +1,6 @@
 package com.example.smartexpensetracker.data.repository
 
+import com.example.smartexpensetracker.data.local.converter.TransactionType
 import com.example.smartexpensetracker.data.local.dao.TransactionDao
 import com.example.smartexpensetracker.data.mapper.toDomain
 import com.example.smartexpensetracker.data.mapper.toEntity
@@ -21,6 +22,12 @@ class TransactionRepositoryImpl @Inject constructor(
         }
     }
 
+    override fun getTransactionsByType(userId: Int, type: TransactionType): Flow<List<Transaction>> {
+        return transactionDao.getTransactionsByType(userId, type).map { list ->
+            list.map { it.toDomain() }
+        }
+    }
+
     override fun getTransactionsByDateRange(
         userId: Int,
         startDate: Long,
@@ -29,6 +36,10 @@ class TransactionRepositoryImpl @Inject constructor(
         return transactionDao.getTransactionsByDateRange(userId, startDate, endDate).map { list ->
             list.map { it.toDomain() }
         }
+    }
+
+    override suspend fun getTransactionById(id: Int): Transaction? {
+        return transactionDao.getTransactionById(id)?.toDomain()
     }
 
     override suspend fun insertTransaction(transaction: Transaction): Long {

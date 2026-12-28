@@ -33,6 +33,7 @@ import com.example.smartexpensetracker.presentation.auth.SignInScreen
 import com.example.smartexpensetracker.presentation.auth.SignUpScreen
 import com.example.smartexpensetracker.presentation.budget.BudgetScreen
 import com.example.smartexpensetracker.presentation.settings.SettingsScreen
+import com.example.smartexpensetracker.presentation.transaction.TransactionViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.serialization.Serializable
 
@@ -145,8 +146,20 @@ fun SmartExpenseNavigation() {
             }
 
             composable<HomeDestination> {
+                val transactionViewModel: TransactionViewModel = hiltViewModel()
+                val uiState by transactionViewModel.uiState.collectAsState()
+
                 ExpenseTrackerUI(
-                    onAddClick = { },
+                    uiState = uiState,
+                    onAddClick = {
+                        transactionViewModel.openAddDialog()
+                    },
+                    onConfirmAddTransaction = { amount, type, description, categoryId, accountId, note ->
+                        transactionViewModel.addTransaction(amount, type, description, categoryId, accountId, note)
+                    },
+                    onDismissAddDialog = {
+                        transactionViewModel.closeAddDialog()
+                    },
                     onViewReportsClick = {
                         navController.navigateTab(ReportsDestination)
                     },

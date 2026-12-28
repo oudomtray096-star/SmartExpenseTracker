@@ -27,11 +27,8 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -64,6 +61,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.smartexpensetracker.core.common.formatCompactCurrency
+import com.example.smartexpensetracker.data.local.converter.CategoryType
+import com.example.smartexpensetracker.data.local.converter.TransactionType
+import com.example.smartexpensetracker.presentation.transaction.AddTransactionDialog
+import com.example.smartexpensetracker.presentation.transaction.TransactionUiState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 // --- Data Models ---
 data class ExpenseCategory(
@@ -98,58 +102,83 @@ val RedBgLight = Color(0xFFFDE8E8)
 // --- Main Screen ---
 @Composable
 fun ExpenseTrackerScreen(
-    onAddClick: () -> Unit,
-    onViewReportsClick: () -> Unit,
-    onNavigateTab: (String) -> Unit
+    uiState: TransactionUiState = TransactionUiState(),
+    onAddClick: () -> Unit = {},
+    onConfirmAddTransaction: (
+        amount: Double,
+        type: TransactionType,
+        description: String,
+        categoryId: Int,
+        accountId: Int,
+        note: String?
+    ) -> Unit = { _, _, _, _, _, _ -> },
+    onDismissAddDialog: () -> Unit = {},
+    onViewReportsClick: () -> Unit = {},
+    onNavigateTab: (String) -> Unit = {}
 ) {
-    val categories = remember {
-        listOf(
-            ExpenseCategory("Food & Drink", 35, "$192.50", Color(0xFF7047EB)),
-            ExpenseCategory("Transportation", 25, "$137.50", Color(0xFF3B82F6)),
-            ExpenseCategory("Shopping", 20, "$110.00", Color(0xFFFF9838)),
-            ExpenseCategory("Entertainment", 15, "$82.50", Color(0xFF10B981)),
-            ExpenseCategory("Others", 5, "$27.50", Color(0xFF6B7280))
-        )
+    val expenseTransactions = uiState.transactions.filter { it.transactionType == TransactionType.EXPENSE }
+    val totalExp = uiState.totalExpense
+
+    val categories = remember(uiState.transactions, uiState.categories) {
+        val mapped = uiState.categories.filter { it.type == CategoryType.EXPENSE }.map { category ->
+            val catTotal = expenseTransactions.filter { it.categoryId == category.categoryId }.sumOf { it.amount }
+            val percentage = if (totalExp > 0) ((catTotal.toDouble() / totalExp) * 100).toInt() else 0
+            val colorHex = category.color ?: "#7047EB"
+            val parsedColor = try {
+                Color(android.graphics.Color.parseColor(colorHex))
+            } catch (e: Exception) {
+                Color(0xFF7047EB)
+            }
+            ExpenseCategory(
+                name = category.categoryName,
+                percentage = percentage,
+                amount = formatCompactCurrency(catTotal.toDouble()),
+                color = parsedColor
+            )
+        }.filter { it.percentage > 0 }
+
+        mapped.ifEmpty {
+            listOf(
+                ExpenseCategory("Food & Drink", 35, "$192", Color(0xFF7047EB)),
+                ExpenseCategory("Transportation", 25, "$137", Color(0xFF3B82F6)),
+                ExpenseCategory("Shopping", 20, "$110", Color(0xFFFF9838)),
+                ExpenseCategory("Entertainment", 20, "$82", Color(0xFF10B981))
+            )
+        }
     }
 
-    val transactions = remember {
-        listOf(
-            TransactionItem(
-                "Lunch at Restaurant",
-                "Dec 4, 2026 • 12:30 PM",
-                "-$5.50",
-                false,
-                Icons.Default.Restaurant,
-                Color(0xFF7047EB),
-                Color(0xFFF3EFFF)
-            ),
-            TransactionItem(
-                "Bus Ticket",
-                "Dec 4, 2026 • 08:15 AM",
-                "-$1.25",
-                false,
-                Icons.Default.DirectionsBus,
-                Color(0xFF3B82F6),
-                Color(0xFFEFF6FF)
-            ),
-            TransactionItem(
-                "Shoes",
-                "Dec 3, 2026 • 06:20 PM",
-                "-$45.00",
-                false,
-                Icons.Default.ShoppingBag,
-                Color(0xFFFF9838),
-                Color(0xFFFFF7ED)
-            ),
-            TransactionItem(
-                "Freelance Payment",
-                "Dec 3, 2026 • 03:10 PM",
-                "+$200",
-                true,
-                Icons.Default.ArrowDownward,
-                GreenIncome,
-                GreenBgLight
-            )
+    val transactions = remember(uiState.transactions, uiState.categories) {
+        if (uiState.transactions.isNotEmpty()) {
+            uiState.transactions.map { tx ->
+                val category = uiState.categories.find { it.categoryId == tx.categoryId }
+                val isIncome = tx.transactionType == TransactionType.INCOME
+                val amountStr = if (isIncome) "+$${tx.amount}" else "-$${tx.amount}"
+                val icon = if (isIncome) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward
+                val iconTint = if (isIncome) GreenIncome else PurplePrimary
+                val iconBg = if (isIncome) GreenBgLight else Color(0xFFF3EFFF)
+
+                TransactionItem(
+                    title = tx.description.ifBlank { category?.categoryName ?: "Transaction" },
+                    dateTime = formatDate(tx.date),
+                    amount = amountStr,
+                    isIncome = isIncome,
+                    icon = icon,
+                    iconTint = iconTint,
+                    iconBg = iconBg
+                )
+            }
+        } else {
+            emptyList()
+        }
+    }
+
+    if (uiState.isAddDialogOpen) {
+        AddTransactionDialog(
+            categories = uiState.categories,
+            accounts = uiState.accounts,
+            errorMessage = uiState.errorMessage,
+            onDismiss = onDismissAddDialog,
+            onConfirm = onConfirmAddTransaction
         )
     }
 
@@ -187,9 +216,9 @@ fun ExpenseTrackerScreen(
                 contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp)
             ) {
                 item { TopAppBarSection() }
-                item { GreetingSection() }
-                item { BalanceCard() }
-                item { IncomeExpenseRow() }
+                item { GreetingSection(userName = uiState.currentUser?.name ?: "Odom") }
+                item { BalanceCard(totalBalance = uiState.totalBalance) }
+                item { IncomeExpenseRow(totalIncome = uiState.totalIncome, totalExpense = uiState.totalExpense) }
                 item {
                     ExpenseOverviewSection(
                         categories = categories,
@@ -198,13 +227,18 @@ fun ExpenseTrackerScreen(
                 }
                 item {
                     SmartInsightCard(
-                        message = "You spent $230 on Food & Drinks this month. Setting a $300 budget limit can save you up to $70!"
+                        message = "You spent $${uiState.totalExpense.toInt()} this month. Setting a limit can help you save more!"
                     )
                 }
                 item { RecentTransactionsSection(transactions = transactions) }
             }
         }
     }
+}
+
+private fun formatDate(timestamp: Long): String {
+    val sdf = SimpleDateFormat("MMM d, yyyy • hh:mm a", Locale.getDefault())
+    return sdf.format(Date(timestamp))
 }
 
 @Composable
@@ -262,10 +296,10 @@ fun TopAppBarSection() {
 }
 
 @Composable
-fun GreetingSection() {
+fun GreetingSection(userName: String = "Odom") {
     Column {
         Text(
-            text = "Hello, Odom 👋",
+            text = "Hello, $userName 👋",
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             color = TextPrimary
@@ -280,9 +314,8 @@ fun GreetingSection() {
 }
 
 @Composable
-fun BalanceCard() {
+fun BalanceCard(totalBalance: Double = 1250.0) {
     var isBalanceVisible by remember { mutableStateOf(true) }
-    val totalBalance = 1250.0
 
     Box(
         modifier = Modifier
@@ -360,7 +393,7 @@ fun BalanceCard() {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "↑ +$120 vs last month",
+                        text = "↑ Realtime balance",
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 12.sp
                     )
@@ -400,7 +433,7 @@ fun BalanceCard() {
 }
 
 @Composable
-fun IncomeExpenseRow() {
+fun IncomeExpenseRow(totalIncome: Double = 1800.0, totalExpense: Double = 550.0) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -408,8 +441,8 @@ fun IncomeExpenseRow() {
         StatCard(
             modifier = Modifier.weight(1f),
             title = "Total Income",
-            amount = formatCompactCurrency(1800.0),
-            trend = "↑ +8%",
+            amount = formatCompactCurrency(totalIncome),
+            trend = "↑ Income",
             trendColor = GreenIncome,
             icon = Icons.Default.ArrowDownward,
             iconColor = GreenIncome,
@@ -419,8 +452,8 @@ fun IncomeExpenseRow() {
         StatCard(
             modifier = Modifier.weight(1f),
             title = "Total Expense",
-            amount = formatCompactCurrency(550.0),
-            trend = "↑ +12%",
+            amount = formatCompactCurrency(totalExpense),
+            trend = "↓ Expense",
             trendColor = RedExpense,
             icon = Icons.Default.ArrowUpward,
             iconColor = RedExpense,
@@ -548,10 +581,12 @@ fun ExpenseOverviewSection(
                     .height(12.dp)
                     .clip(RoundedCornerShape(6.dp))
             ) {
-                categories.forEach { category ->
+                val activeCategories = categories.filter { it.percentage > 0 }
+                val displayCategories = activeCategories.ifEmpty { categories }
+                displayCategories.forEach { category ->
                     Box(
                         modifier = Modifier
-                            .weight(category.percentage.toFloat())
+                            .weight(category.percentage.toFloat().coerceAtLeast(1f))
                             .fillMaxSize()
                             .background(category.color)
                     )
@@ -735,14 +770,23 @@ fun RecentTransactionsSection(transactions: List<TransactionItem>) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                transactions.forEachIndexed { index, item ->
-                    TransactionRow(item = item)
-                    if (index < transactions.size - 1) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 10.dp),
-                            thickness = 0.5.dp,
-                            color = Color(0xFFF0F0F5)
-                        )
+                if (transactions.isEmpty()) {
+                    Text(
+                        text = "No transactions found",
+                        fontSize = 14.sp,
+                        color = TextSecondary,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    transactions.forEachIndexed { index, item ->
+                        TransactionRow(item = item)
+                        if (index < transactions.size - 1) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                thickness = 0.5.dp,
+                                color = Color(0xFFF0F0F5)
+                            )
+                        }
                     }
                 }
             }

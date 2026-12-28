@@ -69,6 +69,25 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                     """.trimIndent()
                 )
+
+                db.execSQL(
+                    """
+                    INSERT INTO accounts (name, accountType, openingBalanceMinor, currencyCode, createAt, isArchived)
+                    VALUES ('Main Cash Account', 'CASH', 100000, 'USD', CAST((strftime('%s','now') || '000') AS INTEGER), 0)
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    INSERT INTO categories (categoryName, userId, type, icon, color) VALUES
+                    ('Food & Drink', 1, 'EXPENSE', NULL, '#7047EB'),
+                    ('Transportation', 1, 'EXPENSE', NULL, '#3B82F6'),
+                    ('Shopping', 1, 'EXPENSE', NULL, '#FF9838'),
+                    ('Entertainment', 1, 'EXPENSE', NULL, '#10B981'),
+                    ('Salary', 1, 'INCOME', NULL, '#10B981'),
+                    ('Freelance', 1, 'INCOME', NULL, '#8B5CF6')
+                    """.trimIndent()
+                )
             }
         }
     }
