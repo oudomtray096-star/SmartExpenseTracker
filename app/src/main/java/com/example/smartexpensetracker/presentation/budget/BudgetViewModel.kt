@@ -12,6 +12,7 @@ import com.example.smartexpensetracker.domain.repository.BudgetRepository
 import com.example.smartexpensetracker.domain.repository.CategoryRepository
 import com.example.smartexpensetracker.domain.repository.TransactionRepository
 import com.example.smartexpensetracker.domain.usecase.BudgetWarningLevel
+import com.example.smartexpensetracker.domain.usecase.GetBudgetWarningsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,7 +21,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.util.Calendar
 import javax.inject.Inject
 import kotlin.math.round
 
@@ -55,7 +55,8 @@ class BudgetViewModel @Inject constructor(
     private val budgetRepository: BudgetRepository,
     private val categoryRepository: CategoryRepository,
     private val transactionRepository: TransactionRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val getBudgetWarningsUseCase: GetBudgetWarningsUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BudgetUiState())
@@ -83,51 +84,31 @@ class BudgetViewModel @Inject constructor(
             combine(
                 budgetRepository.getBudgets(),
                 categoryRepository.getAllCategories(userId),
-                transactionRepository.getAllTransactions(userId)
-            ) { budgets, categories, transactions ->
-                val cal = Calendar.getInstance()
-                cal.set(Calendar.DAY_OF_MONTH, 1)
-                cal.set(Calendar.HOUR_OF_DAY, 0)
-                cal.set(Calendar.MINUTE, 0)
-                cal.set(Calendar.SECOND, 0)
-                cal.set(Calendar.MILLISECOND, 0)
-                val startOfMonth = cal.timeInMillis
+                transactionRepository.getAllTransactions(userId),
+                getBudgetWarningsUseCase(userId)
+            ) { budgets, categories, transactions, warnings ->
+                val userTransactions = transactions.filter { it.userId == userId }
 
-                val thisMonthTransactions = transactions.filter { it.userId == userId && it.date in startOfMonth..Long.MAX_VALUE }
-
-                val incomeCents = thisMonthTransactions.filter { it.transactionType == TransactionType.INCOME }.sumOf { it.amount }
-                val totalExpenseCents = thisMonthTransactions.filter { it.transactionType == TransactionType.EXPENSE }.sumOf { it.amount }
+                val incomeCents = userTransactions.filter { it.transactionType == TransactionType.INCOME }.sumOf { it.amount }
+                val totalExpenseCents = userTransactions.filter { it.transactionType == TransactionType.EXPENSE }.sumOf { it.amount }
 
                 val totalMonthIncome = incomeCents.toDouble() / 100.0
                 val totalMonthExpense = totalExpenseCents.toDouble() / 100.0
 
                 val userBudgets = budgets.filter { it.userId == userId && it.isActive }
-                val expenseTransactions = thisMonthTransactions.filter { it.transactionType == TransactionType.EXPENSE }
 
-                val items = userBudgets.map { budget ->
-                    val catSpentCents = expenseTransactions.filter { it.categoryId == budget.categoryId }.sumOf { it.amount }
-                    val spentDollars = catSpentCents.toDouble() / 100.0
-                    val limitDollars = budget.limitAmount.toDouble() / 100.0
-                    val progress = if (limitDollars > 0) (spentDollars / limitDollars).toFloat().coerceAtLeast(0f) else 0f
-
-                    val warningLevel = when {
-                        limitDollars > 0 && spentDollars >= limitDollars -> BudgetWarningLevel.OVER_BUDGET_100
-                        limitDollars > 0 && spentDollars >= limitDollars * 0.8 -> BudgetWarningLevel.WARNING_80
-                        else -> BudgetWarningLevel.NONE
-                    }
-
-                    val category = categories.find { it.categoryId == budget.categoryId }
-                    val catName = category?.categoryName ?: "Category"
+                val items = warnings.map { warning ->
+                    val category = categories.find { it.categoryId == warning.categoryId }
                     val colorHex = category?.color ?: "#7047EB"
 
                     BudgetItemUi(
-                        budgetId = budget.budgetId,
-                        categoryId = budget.categoryId,
-                        categoryName = catName,
-                        spentDollars = spentDollars,
-                        limitDollars = limitDollars,
-                        progress = progress,
-                        warningLevel = warningLevel,
+                        budgetId = warning.budgetId,
+                        categoryId = warning.categoryId,
+                        categoryName = warning.categoryName,
+                        spentDollars = warning.spentDollars,
+                        limitDollars = warning.limitDollars,
+                        progress = warning.percentage.coerceAtLeast(0f),
+                        warningLevel = warning.warningLevel,
                         colorHex = colorHex
                     )
                 }

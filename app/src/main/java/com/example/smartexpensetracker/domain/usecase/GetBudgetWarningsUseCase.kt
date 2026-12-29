@@ -7,7 +7,6 @@ import com.example.smartexpensetracker.domain.repository.CategoryRepository
 import com.example.smartexpensetracker.domain.repository.TransactionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import java.util.Calendar
 import javax.inject.Inject
 
 enum class BudgetWarningLevel {
@@ -46,10 +45,9 @@ class GetBudgetWarningsUseCase @Inject constructor(
 
             userBudgets.mapNotNull { budget ->
                 val category = categories.find { it.categoryId == budget.categoryId } ?: return@mapNotNull null
-                val (startDateMs, endDateMs) = getPeriodDateRange(budget.periodType)
 
                 val spentCents = expenseTransactions
-                    .filter { it.categoryId == budget.categoryId && it.date in startDateMs..endDateMs }
+                    .filter { it.categoryId == budget.categoryId }
                     .sumOf { it.amount }
 
                 val limitCents = budget.limitAmount
@@ -72,57 +70,6 @@ class GetBudgetWarningsUseCase @Inject constructor(
                     warningLevel = warningLevel,
                     periodType = budget.periodType
                 )
-            }
-        }
-    }
-
-    private fun getPeriodDateRange(periodType: BudgetPeriod): Pair<Long, Long> {
-        val cal = Calendar.getInstance()
-        return when (periodType) {
-            BudgetPeriod.WEEKLY -> {
-                cal.set(Calendar.DAY_OF_WEEK, cal.firstDayOfWeek)
-                cal.set(Calendar.HOUR_OF_DAY, 0)
-                cal.set(Calendar.MINUTE, 0)
-                cal.set(Calendar.SECOND, 0)
-                cal.set(Calendar.MILLISECOND, 0)
-                val start = cal.timeInMillis
-
-                cal.add(Calendar.DAY_OF_WEEK, 6)
-                cal.set(Calendar.HOUR_OF_DAY, 23)
-                cal.set(Calendar.MINUTE, 59)
-                cal.set(Calendar.SECOND, 59)
-                cal.set(Calendar.MILLISECOND, 999)
-                Pair(start, cal.timeInMillis)
-            }
-            BudgetPeriod.MONTHLY -> {
-                cal.set(Calendar.DAY_OF_MONTH, 1)
-                cal.set(Calendar.HOUR_OF_DAY, 0)
-                cal.set(Calendar.MINUTE, 0)
-                cal.set(Calendar.SECOND, 0)
-                cal.set(Calendar.MILLISECOND, 0)
-                val start = cal.timeInMillis
-
-                cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH))
-                cal.set(Calendar.HOUR_OF_DAY, 23)
-                cal.set(Calendar.MINUTE, 59)
-                cal.set(Calendar.SECOND, 59)
-                cal.set(Calendar.MILLISECOND, 999)
-                Pair(start, cal.timeInMillis)
-            }
-            BudgetPeriod.YEARLY -> {
-                cal.set(Calendar.DAY_OF_YEAR, 1)
-                cal.set(Calendar.HOUR_OF_DAY, 0)
-                cal.set(Calendar.MINUTE, 0)
-                cal.set(Calendar.SECOND, 0)
-                cal.set(Calendar.MILLISECOND, 0)
-                val start = cal.timeInMillis
-
-                cal.set(Calendar.DAY_OF_YEAR, cal.getActualMaximum(Calendar.DAY_OF_YEAR))
-                cal.set(Calendar.HOUR_OF_DAY, 23)
-                cal.set(Calendar.MINUTE, 59)
-                cal.set(Calendar.SECOND, 59)
-                cal.set(Calendar.MILLISECOND, 999)
-                Pair(start, cal.timeInMillis)
             }
         }
     }
