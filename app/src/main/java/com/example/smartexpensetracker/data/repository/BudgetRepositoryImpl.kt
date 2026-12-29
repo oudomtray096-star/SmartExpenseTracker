@@ -22,6 +22,10 @@ class BudgetRepositoryImpl @Inject constructor(
         budgetDao.addBudget(budget.toEntity())
     }
 
+    override suspend fun updateBudget(budget: Budget) {
+        budgetDao.updateBudget(budget.toEntity())
+    }
+
     override suspend fun getBudgetById(id: Int): Budget? {
         return budgetDao.getBudgetById(id)?.toDomain()
     }

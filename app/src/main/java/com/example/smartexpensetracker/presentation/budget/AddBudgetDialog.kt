@@ -36,12 +36,17 @@ import com.example.smartexpensetracker.domain.model.Category
 @Composable
 fun AddBudgetDialog(
     categories: List<Category>,
+    editingBudget: BudgetItemUi? = null,
     errorMessage: String? = null,
     onDismiss: () -> Unit,
     onConfirm: (categoryId: Int, limitAmountDollars: Double) -> Unit
 ) {
-    var amountText by remember { mutableStateOf("") }
-    var selectedCategory by remember(categories) { mutableStateOf(categories.firstOrNull()) }
+    var amountText by remember { mutableStateOf(if (editingBudget != null && editingBudget.limitDollars > 0) editingBudget.limitDollars.toString() else "") }
+    var selectedCategory by remember(categories, editingBudget) {
+        mutableStateOf(
+            categories.find { it.categoryId == editingBudget?.categoryId } ?: categories.firstOrNull()
+        )
+    }
     var categoryDropdownExpanded by remember { mutableStateOf(false) }
 
     val purplePrimary = Color(0xFF7047EB)
@@ -50,7 +55,7 @@ fun AddBudgetDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Set Category Budget",
+                text = if (editingBudget != null) "Edit Category Budget" else "Set Category Budget",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -131,7 +136,7 @@ fun AddBudgetDialog(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = purplePrimary)
             ) {
-                Text("Save Budget", fontWeight = FontWeight.Bold)
+                Text(if (editingBudget != null) "Update Budget" else "Save Budget", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

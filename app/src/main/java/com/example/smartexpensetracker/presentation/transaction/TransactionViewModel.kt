@@ -88,7 +88,7 @@ class TransactionViewModel @Inject constructor(
     private fun observeTransactions(userId: Int) {
         transactionJob?.cancel()
         transactionJob = viewModelScope.launch {
-            getTransactionsUseCase(userId, _uiState.value.selectedFilter).collect { allTransactions ->
+            getTransactionsUseCase(userId, null).collect { allTransactions ->
                 val isSeeded = prefs.getBoolean("sample_seeded_$userId", false)
 
                 if (allTransactions.isEmpty() && !isSeeded && _uiState.value.selectedFilter == null) {
@@ -103,12 +103,24 @@ class TransactionViewModel @Inject constructor(
                         .sumOf { it.amount }
                     val expenseCents = filteredByDate.filter { it.transactionType == TransactionType.EXPENSE }
                         .sumOf { it.amount }
-                    val balanceCents = incomeCents - expenseCents
+
+                    val accounts = accountRepository.getAllAccounts().first()
+                    val totalOpeningBalanceCents = accounts.sumOf { it.openingBalanceMinor }
+                    val allTimeIncomeCents = allTransactions.filter { it.transactionType == TransactionType.INCOME }.sumOf { it.amount }
+                    val allTimeExpenseCents = allTransactions.filter { it.transactionType == TransactionType.EXPENSE }.sumOf { it.amount }
+                    val balanceCents = totalOpeningBalanceCents + allTimeIncomeCents - allTimeExpenseCents
+
+                    val filter = _uiState.value.selectedFilter
+                    val displayedTransactions = if (filter == null) {
+                        filteredByDate
+                    } else {
+                        filteredByDate.filter { it.transactionType == filter }
+                    }
 
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
-                            transactions = filteredByDate,
+                            transactions = displayedTransactions,
                             totalIncome = incomeCents.toDouble() / 100.0,
                             totalExpense = expenseCents.toDouble() / 100.0,
                             totalBalance = balanceCents.toDouble() / 100.0
@@ -122,7 +134,9 @@ class TransactionViewModel @Inject constructor(
     private fun observeBudgetWarnings(userId: Int) {
         budgetWarningJob?.cancel()
         budgetWarningJob = viewModelScope.launch {
-            getBudgetWarningsUseCase(userId).collect { warnings ->
+            val period = _uiState.value.selectedPeriod
+            val (startDate, endDate) = getDateRangeForPeriod(period)
+            getBudgetWarningsUseCase(userId, startDate, endDate).collect { warnings ->
                 _uiState.update { it.copy(categoryBudgetWarnings = warnings) }
             }
         }
@@ -130,7 +144,9 @@ class TransactionViewModel @Inject constructor(
 
     private fun checkAndSendNotifications() {
         viewModelScope.launch {
-            val warnings = getBudgetWarningsUseCase(currentUserId).first()
+            val period = _uiState.value.selectedPeriod
+            val (startDate, endDate) = getDateRangeForPeriod(period)
+            val warnings = getBudgetWarningsUseCase(currentUserId, startDate, endDate).first()
             BudgetNotificationHelper.evaluateAndSendNotifications(context, warnings)
         }
     }
@@ -179,6 +195,7 @@ class TransactionViewModel @Inject constructor(
     fun selectPeriod(period: String) {
         _uiState.update { it.copy(selectedPeriod = period) }
         observeTransactions(currentUserId)
+        observeBudgetWarnings(currentUserId)
     }
 
     fun openNotificationsDialog() {

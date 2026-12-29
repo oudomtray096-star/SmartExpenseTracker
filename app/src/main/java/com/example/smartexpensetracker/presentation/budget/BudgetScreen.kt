@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.TrackChanges
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -45,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,16 +80,94 @@ fun BudgetScreen(
 
     val primaryPurple = Color(0xFF7047EB)
     val backgroundLavender = Color(0xFFF9F8FD)
-    var selectedMonth by remember { mutableStateOf("This Month") }
     var dropdownExpanded by remember { mutableStateOf(false) }
+
+    var selectedItemForAction by remember { mutableStateOf<BudgetItemUi?>(null) }
+    var showDeleteConfirmDialog by remember { mutableStateOf<BudgetItemUi?>(null) }
 
     if (uiState.isAddBudgetDialogOpen) {
         AddBudgetDialog(
             categories = uiState.categories,
+            editingBudget = uiState.selectedBudgetForEdit,
             errorMessage = uiState.errorMessage,
             onDismiss = { viewModel.closeAddBudgetDialog() },
             onConfirm = { categoryId, limitDollars ->
-                viewModel.addBudget(categoryId, limitDollars)
+                val editing = uiState.selectedBudgetForEdit
+                if (editing != null) {
+                    viewModel.updateBudget(editing.budgetId, categoryId, limitDollars)
+                } else {
+                    viewModel.addBudget(categoryId, limitDollars)
+                }
+            }
+        )
+    }
+
+    // Action Dialog when tapping a budget row (Edit or Delete)
+    if (selectedItemForAction != null) {
+        val item = selectedItemForAction!!
+        AlertDialog(
+            onDismissRequest = { selectedItemForAction = null },
+            title = {
+                Text(text = "Manage ${item.categoryName} Budget", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            },
+            text = {
+                Text(text = "Choose an action for this budget limit.", fontSize = 14.sp)
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        selectedItemForAction = null
+                        viewModel.openAddBudgetDialog(item)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = primaryPurple)
+                ) {
+                    Text("Edit Budget", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = {
+                            selectedItemForAction = null
+                            showDeleteConfirmDialog = item
+                        }
+                    ) {
+                        Text("Delete", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(onClick = { selectedItemForAction = null }) {
+                        Text("Cancel", color = Color.Gray)
+                    }
+                }
+            }
+        )
+    }
+
+    // Delete Confirmation Dialog
+    if (showDeleteConfirmDialog != null) {
+        val item = showDeleteConfirmDialog!!
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmDialog = null },
+            title = {
+                Text(text = "Delete Budget", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            },
+            text = {
+                Text(text = "Are you sure you want to delete the budget for ${item.categoryName}?", fontSize = 14.sp)
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirmDialog = null
+                        viewModel.deleteBudget(item.budgetId)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
+                ) {
+                    Text("Confirm Delete", fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmDialog = null }) {
+                    Text("Cancel", color = Color.Gray)
+                }
             }
         )
     }
@@ -140,7 +221,7 @@ fun BudgetScreen(
                     }
                 }
 
-                // Month Filter Selector Dropdown
+                // Month Filter Selector Dropdown (This Month & Last Month)
                 Box {
                     Surface(
                         onClick = { dropdownExpanded = true },
@@ -160,7 +241,7 @@ fun BudgetScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = selectedMonth,
+                                text = uiState.selectedMonth,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFF1F1D2B)
@@ -179,11 +260,11 @@ fun BudgetScreen(
                         expanded = dropdownExpanded,
                         onDismissRequest = { dropdownExpanded = false }
                     ) {
-                        listOf("This Month", "Last Month", "Custom Range").forEach { month ->
+                        listOf("This Month", "Last Month").forEach { month ->
                             DropdownMenuItem(
                                 text = { Text(month) },
                                 onClick = {
-                                    selectedMonth = month
+                                    viewModel.selectMonth(month)
                                     dropdownExpanded = false
                                 }
                             )
@@ -213,7 +294,7 @@ fun BudgetScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Monthly Budget",
+                            text = "Monthly Budget (${uiState.selectedMonth})",
                             fontSize = 13.sp,
                             color = Color.White.copy(alpha = 0.8f),
                             fontWeight = FontWeight.Medium
@@ -259,7 +340,7 @@ fun BudgetScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 3. Summary Cards Row (Income & Expense for This Month)
+            // 3. Summary Cards Row (Income & Expense following selected month)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -303,7 +384,7 @@ fun BudgetScreen(
                 )
                 Row(
                     modifier = Modifier.clickable {
-                        viewModel.openAddBudgetDialog()
+                        viewModel.openAddBudgetDialog(null)
                         onManageBudgetClick()
                     },
                     verticalAlignment = Alignment.CenterVertically
@@ -369,7 +450,7 @@ fun BudgetScreen(
                         )
                         Button(
                             onClick = {
-                                viewModel.openAddBudgetDialog()
+                                viewModel.openAddBudgetDialog(null)
                                 onManageBudgetClick()
                             },
                             shape = RoundedCornerShape(12.dp),
@@ -380,35 +461,6 @@ fun BudgetScreen(
                     }
                 }
             } else {
-                val itemsToDisplay = uiState.budgetItems.map { item ->
-                    val color = when (item.warningLevel) {
-                        BudgetWarningLevel.OVER_BUDGET_100 -> Color(0xFFEF4444)
-                        BudgetWarningLevel.WARNING_80 -> Color(0xFFF59E0B)
-                        BudgetWarningLevel.NONE -> try {
-                            Color(android.graphics.Color.parseColor(item.colorHex))
-                        } catch (e: Exception) {
-                            primaryPurple
-                        }
-                    }
-                    val icon = when {
-                        item.categoryName.contains("Food", true) -> Icons.Default.Restaurant
-                        item.categoryName.contains("Transport", true) -> Icons.Default.DirectionsCar
-                        item.categoryName.contains("Shop", true) -> Icons.Default.ShoppingBag
-                        item.categoryName.contains("Entertainment", true) -> Icons.Default.SportsEsports
-                        else -> Icons.Default.MoreHoriz
-                    }
-                    BudgetItemData(
-                        name = item.categoryName,
-                        spent = formatCompactCurrency(item.spentDollars),
-                        total = formatCompactCurrency(item.limitDollars),
-                        progress = item.progress,
-                        warningLevel = item.warningLevel,
-                        color = color,
-                        iconBg = color.copy(alpha = 0.15f),
-                        icon = icon
-                    )
-                }
-
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -416,9 +468,41 @@ fun BudgetScreen(
                     shadowElevation = 1.dp
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        itemsToDisplay.forEachIndexed { index, item ->
-                            BudgetItemRow(item = item)
-                            if (index < itemsToDisplay.size - 1) {
+                        uiState.budgetItems.forEachIndexed { index, item ->
+                            val color = when (item.warningLevel) {
+                                BudgetWarningLevel.OVER_BUDGET_100 -> Color(0xFFEF4444)
+                                BudgetWarningLevel.WARNING_80 -> Color(0xFFF59E0B)
+                                BudgetWarningLevel.NONE -> try {
+                                    Color(android.graphics.Color.parseColor(item.colorHex))
+                                } catch (e: Exception) {
+                                    primaryPurple
+                                }
+                            }
+                            val icon = when {
+                                item.categoryName.contains("Food", true) -> Icons.Default.Restaurant
+                                item.categoryName.contains("Transport", true) -> Icons.Default.DirectionsCar
+                                item.categoryName.contains("Shop", true) -> Icons.Default.ShoppingBag
+                                item.categoryName.contains("Entertainment", true) -> Icons.Default.SportsEsports
+                                else -> Icons.Default.MoreHoriz
+                            }
+
+                            BudgetItemRow(
+                                item = BudgetItemData(
+                                    name = item.categoryName,
+                                    spent = formatCompactCurrency(item.spentDollars),
+                                    total = formatCompactCurrency(item.limitDollars),
+                                    progress = item.progress,
+                                    warningLevel = item.warningLevel,
+                                    color = color,
+                                    iconBg = color.copy(alpha = 0.15f),
+                                    icon = icon
+                                ),
+                                onClick = {
+                                    selectedItemForAction = item
+                                }
+                            )
+
+                            if (index < uiState.budgetItems.size - 1) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(vertical = 12.dp),
                                     thickness = 0.5.dp,
@@ -432,7 +516,7 @@ fun BudgetScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 5. Budget Tips Section
+            // 5. Budget Tips Section (Dynamic based on state)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -448,10 +532,53 @@ fun BudgetScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            val hasNoBudgets = uiState.budgetItems.isEmpty()
+            val hasOverBudget = uiState.budgetItems.any { it.warningLevel == BudgetWarningLevel.OVER_BUDGET_100 }
+            val hasNearLimit = uiState.budgetItems.any { it.warningLevel == BudgetWarningLevel.WARNING_80 }
+
+            val (tipTitle, tipText, tipIcon, tipIconTint, tipBg) = when {
+                hasNoBudgets -> {
+                    Tuple5(
+                        "No Budgets Set",
+                        "Set category budgets to track your spending and get smart financial tips.",
+                        Icons.Default.TrackChanges,
+                        primaryPurple,
+                        Color(0xFFF4F0FF)
+                    )
+                }
+                hasOverBudget -> {
+                    Tuple5(
+                        "Over Budget Alert!",
+                        "You have exceeded your budget limits in one or more categories. Review your expenses to avoid further overspending.",
+                        Icons.Default.Warning,
+                        Color(0xFFEF4444),
+                        Color(0xFFFDE8E8)
+                    )
+                }
+                hasNearLimit -> {
+                    Tuple5(
+                        "Approaching Limit",
+                        "You're getting close to your budget limits. Monitor your spending carefully for the rest of the month.",
+                        Icons.Default.Warning,
+                        Color(0xFFF59E0B),
+                        Color(0xFFFFF8E1)
+                    )
+                }
+                else -> {
+                    Tuple5(
+                        "You're on track!",
+                        "Keep going! You have ${formatCompactCurrency(uiState.remainingDollars)} left in budgeted limits.",
+                        Icons.Default.AccountBalanceWallet,
+                        primaryPurple,
+                        Color(0xFFF4F0FF)
+                    )
+                }
+            }
+
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                color = Color(0xFFF4F0FF)
+                color = tipBg
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -461,12 +588,12 @@ fun BudgetScreen(
                         modifier = Modifier
                             .size(52.dp)
                             .clip(CircleShape)
-                            .background(primaryPurple),
+                            .background(tipIconTint),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.AccountBalanceWallet,
-                            contentDescription = "Wallet",
+                            imageVector = tipIcon,
+                            contentDescription = "Tip Icon",
                             tint = Color.White,
                             modifier = Modifier.size(28.dp)
                         )
@@ -476,14 +603,14 @@ fun BudgetScreen(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "You're on track!",
+                            text = tipTitle,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF1F1D2B)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Keep going! You have ${formatCompactCurrency(uiState.remainingDollars)} left in budgeted limits.",
+                            text = tipText,
                             fontSize = 12.sp,
                             color = Color(0xFF6B7280)
                         )
@@ -492,7 +619,7 @@ fun BudgetScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                         contentDescription = "Growth",
-                        tint = primaryPurple,
+                        tint = tipIconTint,
                         modifier = Modifier.size(36.dp)
                     )
                 }
@@ -502,6 +629,8 @@ fun BudgetScreen(
         }
     }
 }
+
+private data class Tuple5<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)
 
 @Composable
 fun SummaryCard(
@@ -578,7 +707,10 @@ private data class BudgetItemData(
 )
 
 @Composable
-private fun BudgetItemRow(item: BudgetItemData) {
+private fun BudgetItemRow(
+    item: BudgetItemData,
+    onClick: () -> Unit = {}
+) {
     val animatedProgress by animateFloatAsState(
         targetValue = item.progress,
         animationSpec = tween(durationMillis = 800),
@@ -586,7 +718,10 @@ private fun BudgetItemRow(item: BudgetItemData) {
     )
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(

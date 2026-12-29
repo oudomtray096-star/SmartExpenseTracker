@@ -9,6 +9,8 @@ interface BudgetRepository{
 
     suspend fun addBudget(budget: Budget)
 
+    suspend fun updateBudget(budget: Budget)
+
     suspend fun getBudgetById(id: Int): Budget?
 
     suspend fun deleteBudget(id: Int)

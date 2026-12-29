@@ -34,14 +34,16 @@ class GetBudgetWarningsUseCase @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val transactionRepository: TransactionRepository
 ) {
-    operator fun invoke(userId: Int): Flow<List<CategoryBudgetWarning>> {
+    operator fun invoke(userId: Int, startDate: Long = 0L, endDate: Long = Long.MAX_VALUE): Flow<List<CategoryBudgetWarning>> {
         return combine(
             budgetRepository.getBudgets(),
             categoryRepository.getAllCategories(userId),
             transactionRepository.getAllTransactions(userId)
         ) { budgets, categories, transactions ->
             val userBudgets = budgets.filter { it.userId == userId && it.isActive }
-            val expenseTransactions = transactions.filter { it.userId == userId && it.transactionType == TransactionType.EXPENSE }
+            val expenseTransactions = transactions.filter {
+                it.userId == userId && it.transactionType == TransactionType.EXPENSE && it.date in startDate..endDate
+            }
 
             userBudgets.mapNotNull { budget ->
                 val category = categories.find { it.categoryId == budget.categoryId } ?: return@mapNotNull null

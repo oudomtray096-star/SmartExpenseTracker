@@ -145,7 +145,7 @@ fun ExpenseTrackerScreen(
     val totalExpDollars = uiState.totalExpense
 
     val categories = remember(uiState.transactions, uiState.categories) {
-        val mapped = uiState.categories.filter { it.type == CategoryType.EXPENSE }.map { category ->
+        uiState.categories.filter { it.type == CategoryType.EXPENSE }.map { category ->
             val catTotalCents = expenseTransactions.filter { it.categoryId == category.categoryId }.sumOf { it.amount }
             val catTotalDollars = catTotalCents.toDouble() / 100.0
             val percentage = if (totalExpDollars > 0) ((catTotalDollars / totalExpDollars) * 100).toInt() else 0
@@ -162,15 +162,6 @@ fun ExpenseTrackerScreen(
                 color = parsedColor
             )
         }.filter { it.percentage > 0 }
-
-        mapped.ifEmpty {
-            listOf(
-                ExpenseCategory("Food & Drink", 35, "$192.50", Color(0xFF7047EB)),
-                ExpenseCategory("Transportation", 25, "$137.50", Color(0xFF3B82F6)),
-                ExpenseCategory("Shopping", 20, "$110.00", Color(0xFFFF9838)),
-                ExpenseCategory("Entertainment", 20, "$82.50", Color(0xFF10B981))
-            )
-        }
     }
 
     val transactions = remember(uiState.transactions, uiState.categories) {
@@ -800,64 +791,77 @@ fun ExpenseOverviewSection(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Multi-segment Category Progress Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(12.dp)
-                    .clip(RoundedCornerShape(6.dp))
-            ) {
-                val activeCategories = categories.filter { it.percentage > 0 }
-                val displayCategories = activeCategories.ifEmpty { categories }
-                displayCategories.forEach { category ->
-                    Box(
-                        modifier = Modifier
-                            .weight(category.percentage.toFloat().coerceAtLeast(1f))
-                            .fillMaxSize()
-                            .background(category.color)
+            if (categories.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No expense categories or transactions recorded yet",
+                        fontSize = 13.sp,
+                        color = TextSecondary
                     )
                 }
-            }
+            } else {
+                // Multi-segment Category Progress Bar
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                ) {
+                    categories.forEach { category ->
+                        Box(
+                            modifier = Modifier
+                                .weight(category.percentage.toFloat().coerceAtLeast(1f))
+                                .fillMaxSize()
+                                .background(category.color)
+                        )
+                    }
+                }
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-            // Category Items List
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                categories.forEach { category ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(category.color)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = category.name,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = TextPrimary
-                            )
-                        }
+                // Category Items List
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    categories.forEach { category ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(category.color)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = category.name,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = TextPrimary
+                                )
+                            }
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = category.amount,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "${category.percentage}%",
-                                fontSize = 12.sp,
-                                color = TextSecondary
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = category.amount,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "${category.percentage}%",
+                                    fontSize = 12.sp,
+                                    color = TextSecondary
+                                )
+                            }
                         }
                     }
                 }
