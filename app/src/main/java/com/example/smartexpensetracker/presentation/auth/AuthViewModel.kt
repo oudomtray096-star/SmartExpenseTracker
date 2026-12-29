@@ -18,6 +18,16 @@ class AuthViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            authRepository.getLoggedInUser().collect { user ->
+                if (user != null) {
+                    _uiState.value = AuthUiState.Success(user)
+                }
+            }
+        }
+    }
+
     fun signIn(email: String, password: String) {
         if (email.isBlank() || password.isBlank()) {
             _uiState.value = AuthUiState.Error("Email and Password cannot be empty.")

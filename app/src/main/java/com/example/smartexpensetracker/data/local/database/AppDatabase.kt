@@ -30,7 +30,7 @@ import com.example.smartexpensetracker.data.local.entity.UserEntity
         ExportLogEntity::class,
         RecurringTransactionEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(BudgetConverters::class, RoomTypeConverters::class, AccountTypeConvert::class)

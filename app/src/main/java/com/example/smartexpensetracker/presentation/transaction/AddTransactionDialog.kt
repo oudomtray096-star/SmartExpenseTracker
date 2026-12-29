@@ -1,6 +1,5 @@
 package com.example.smartexpensetracker.presentation.transaction
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,12 +7,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -21,6 +21,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SegmentedButton
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -45,28 +47,61 @@ import com.example.smartexpensetracker.data.local.converter.CategoryType
 import com.example.smartexpensetracker.data.local.converter.TransactionType
 import com.example.smartexpensetracker.domain.model.Account
 import com.example.smartexpensetracker.domain.model.Category
+import com.example.smartexpensetracker.domain.model.Transaction
+import java.util.Locale
 
 @Composable
 fun AddTransactionDialog(
+    editingTransaction: Transaction? = null,
     categories: List<Category>,
     accounts: List<Account>,
     errorMessage: String? = null,
     onDismiss: () -> Unit,
-    onConfirm: (
-        amount: Double,
+    onConfirmAdd: (
+        amountDollars: Double,
         type: TransactionType,
         description: String,
         categoryId: Int,
         accountId: Int,
         note: String?
-    ) -> Unit
+    ) -> Unit = { _, _, _, _, _, _ -> },
+    onConfirmUpdate: (
+        transactionId: Int,
+        amountDollars: Double,
+        type: TransactionType,
+        description: String,
+        categoryId: Int,
+        accountId: Int,
+        note: String?
+    ) -> Unit = { _, _, _, _, _, _, _ -> },
+    onDelete: (Transaction) -> Unit = {}
 ) {
-    var selectedTypeIndex by remember { mutableIntStateOf(0) }
+    val isEditMode = editingTransaction != null
+
+    var selectedTypeIndex by remember(editingTransaction) {
+        mutableIntStateOf(
+            if (editingTransaction?.transactionType == TransactionType.INCOME) 1 else 0
+        )
+    }
     val selectedType = if (selectedTypeIndex == 0) TransactionType.EXPENSE else TransactionType.INCOME
 
-    var amountText by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var amountText by remember(editingTransaction) {
+        mutableStateOf(
+            if (editingTransaction != null) {
+                val dollars = editingTransaction.amount / 100.0
+                if (dollars % 1.0 == 0.0) dollars.toInt().toString()
+                else String.format(Locale.US, "%.2f", dollars)
+            } else ""
+        )
+    }
+
+    var description by remember(editingTransaction) {
+        mutableStateOf(editingTransaction?.description ?: "")
+    }
+
+    var note by remember(editingTransaction) {
+        mutableStateOf(editingTransaction?.note ?: "")
+    }
 
     val filteredCategories = remember(categories, selectedType) {
         categories.filter {
@@ -78,27 +113,93 @@ fun AddTransactionDialog(
         }.ifEmpty { categories }
     }
 
-    var selectedCategory by remember(filteredCategories) {
-        mutableStateOf(filteredCategories.firstOrNull())
+    var selectedCategory by remember(filteredCategories, editingTransaction) {
+        mutableStateOf(
+            if (editingTransaction != null) {
+                categories.find { it.categoryId == editingTransaction.categoryId } ?: filteredCategories.firstOrNull()
+            } else {
+                filteredCategories.firstOrNull()
+            }
+        )
     }
-    var selectedAccount by remember(accounts) {
-        mutableStateOf(accounts.firstOrNull())
+
+    var selectedAccount by remember(accounts, editingTransaction) {
+        mutableStateOf(
+            if (editingTransaction != null) {
+                accounts.find { it.id == editingTransaction.accountId } ?: accounts.firstOrNull()
+            } else {
+                accounts.firstOrNull()
+            }
+        )
     }
 
     var categoryDropdownExpanded by remember { mutableStateOf(false) }
     var accountDropdownExpanded by remember { mutableStateOf(false) }
 
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
+
     val purplePrimary = Color(0xFF7047EB)
+    val redExpense = Color(0xFFEF4444)
+
+    if (showDeleteConfirmation && editingTransaction != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Delete Transaction", fontWeight = FontWeight.Bold) },
+            text = { Text("Are you sure you want to delete this transaction?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        onDelete(editingTransaction)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = redExpense),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }) {
+                    Text("Cancel", color = Color.Gray)
+                }
+            }
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                text = "Add Transaction",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isEditMode) "Edit Transaction" else "Add Transaction",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                if (isEditMode && editingTransaction != null) {
+                    OutlinedButton(
+                        onClick = { showDeleteConfirmation = true },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = redExpense),
+                        border = ButtonDefaults.outlinedButtonBorder.copy(
+                            brush = SolidColor(redExpense)
+                        ),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete",
+                            tint = redExpense,
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
+                        Text("Delete", color = redExpense, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+            }
         },
         text = {
             Column(
@@ -161,9 +262,7 @@ fun AddTransactionDialog(
                         trailingIcon = {
                             Icon(Icons.Default.ArrowDropDown, contentDescription = "Dropdown")
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { categoryDropdownExpanded = true },
+                        modifier = Modifier.fillMaxWidth(),
                         enabled = false,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -260,12 +359,36 @@ fun AddTransactionDialog(
                     val amountVal = amountText.toDoubleOrNull() ?: 0.0
                     val categoryId = selectedCategory?.categoryId ?: 1
                     val accountId = selectedAccount?.id ?: 1
-                    onConfirm(amountVal, selectedType, description, categoryId, accountId, note.ifBlank { null })
+                    val noteText = note.ifBlank { null }
+
+                    if (isEditMode && editingTransaction != null) {
+                        onConfirmUpdate(
+                            editingTransaction.transactionId,
+                            amountVal,
+                            selectedType,
+                            description,
+                            categoryId,
+                            accountId,
+                            noteText
+                        )
+                    } else {
+                        onConfirmAdd(
+                            amountVal,
+                            selectedType,
+                            description,
+                            categoryId,
+                            accountId,
+                            noteText
+                        )
+                    }
                 },
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = purplePrimary)
             ) {
-                Text("Add Transaction", fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (isEditMode) "Save Changes" else "Add Transaction",
+                    fontWeight = FontWeight.Bold
+                )
             }
         },
         dismissButton = {

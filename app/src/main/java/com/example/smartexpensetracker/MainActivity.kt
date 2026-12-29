@@ -1,8 +1,12 @@
 package com.example.smartexpensetracker
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -33,6 +37,7 @@ import com.example.smartexpensetracker.presentation.auth.SignInScreen
 import com.example.smartexpensetracker.presentation.auth.SignUpScreen
 import com.example.smartexpensetracker.presentation.budget.BudgetScreen
 import com.example.smartexpensetracker.presentation.settings.SettingsScreen
+import com.example.smartexpensetracker.presentation.transaction.AllTransactionsScreen
 import com.example.smartexpensetracker.presentation.transaction.TransactionViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.serialization.Serializable
@@ -48,6 +53,9 @@ data object SignUpDestination
 
 @Serializable
 data object HomeDestination
+
+@Serializable
+data object AllTransactionsDestination
 
 @Serializable
 data object ReportsDestination
@@ -74,6 +82,15 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun SmartExpenseNavigation() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val permissionLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission()
+        ) { }
+        LaunchedEffect(Unit) {
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -154,11 +171,35 @@ fun SmartExpenseNavigation() {
                     onAddClick = {
                         transactionViewModel.openAddDialog()
                     },
+                    onTransactionClick = { transaction ->
+                        transactionViewModel.openEditDialog(transaction)
+                    },
                     onConfirmAddTransaction = { amount, type, description, categoryId, accountId, note ->
                         transactionViewModel.addTransaction(amount, type, description, categoryId, accountId, note)
                     },
+                    onConfirmUpdateTransaction = { transactionId, amount, type, description, categoryId, accountId, note ->
+                        transactionViewModel.updateTransaction(transactionId, amount, type, description, categoryId, accountId, note)
+                    },
+                    onDeleteTransaction = { transaction ->
+                        transactionViewModel.deleteTransaction(transaction)
+                    },
                     onDismissAddDialog = {
                         transactionViewModel.closeAddDialog()
+                    },
+                    onSelectPeriod = { period ->
+                        transactionViewModel.selectPeriod(period)
+                    },
+                    onSeeAllClick = {
+                        navController.navigate(AllTransactionsDestination)
+                    },
+                    onSetBudgetClick = {
+                        navController.navigateTab(BudgetDestination)
+                    },
+                    onBellClick = {
+                        transactionViewModel.openNotificationsDialog()
+                    },
+                    onDismissNotificationsDialog = {
+                        transactionViewModel.closeNotificationsDialog()
                     },
                     onViewReportsClick = {
                         navController.navigateTab(ReportsDestination)
@@ -170,6 +211,33 @@ fun SmartExpenseNavigation() {
                             "budget" -> navController.navigateTab(BudgetDestination)
                             "settings" -> navController.navigateTab(SettingsDestination)
                         }
+                    }
+                )
+            }
+
+            composable<AllTransactionsDestination> {
+                val transactionViewModel: TransactionViewModel = hiltViewModel()
+                val uiState by transactionViewModel.uiState.collectAsState()
+
+                AllTransactionsScreen(
+                    uiState = uiState,
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    onTransactionClick = { transaction ->
+                        transactionViewModel.openEditDialog(transaction)
+                    },
+                    onConfirmAddTransaction = { amount, type, description, categoryId, accountId, note ->
+                        transactionViewModel.addTransaction(amount, type, description, categoryId, accountId, note)
+                    },
+                    onConfirmUpdateTransaction = { transactionId, amount, type, description, categoryId, accountId, note ->
+                        transactionViewModel.updateTransaction(transactionId, amount, type, description, categoryId, accountId, note)
+                    },
+                    onDeleteTransaction = { transaction ->
+                        transactionViewModel.deleteTransaction(transaction)
+                    },
+                    onDismissAddDialog = {
+                        transactionViewModel.closeAddDialog()
                     }
                 )
             }

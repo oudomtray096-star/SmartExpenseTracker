@@ -1,41 +1,49 @@
-
 package com.example.smartexpensetracker.presentation.budget
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.smartexpensetracker.domain.model.Budget
 import com.example.smartexpensetracker.data.local.entity.BudgetPeriod
-import java.time.LocalDate
 
 @Composable
 fun BudgetTestScreen(
     viewModel: BudgetViewModel = hiltViewModel()
 ) {
-    val budgets by viewModel.budgets.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsState()
+    val budgets = uiState.budgets
 
-    var userId by remember { mutableStateOf("1") }
     var categoryId by remember { mutableStateOf("1") }
-    var amount by remember { mutableStateOf("") }
-
-    var startDate by remember { mutableStateOf("2026-12-01") }
-    var endDate by remember { mutableStateOf("2026-12-31") }
-
-    var period by remember {
-        mutableStateOf(BudgetPeriod.MONTHLY)
-    }
-
-    var autoRenew by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf("") }
+    var amountText by remember { mutableStateOf("") }
+    var period by remember { mutableStateOf(BudgetPeriod.MONTHLY) }
     var expanded by remember { mutableStateOf(false) }
 
     Column(
@@ -53,41 +61,25 @@ fun BudgetTestScreen(
         Text("Create Budget", style = MaterialTheme.typography.titleLarge)
 
         OutlinedTextField(
-            value = userId,
-            onValueChange = { userId = it },
-            label = { Text("User ID") },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number
-            ),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        OutlinedTextField(
             value = categoryId,
             onValueChange = { categoryId = it },
             label = { Text("Category ID") },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number
-            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
         )
 
         OutlinedTextField(
-            value = amount,
-            onValueChange = { amount = it },
-            label = { Text("Budget Amount") },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number
-            ),
+            value = amountText,
+            onValueChange = { amountText = it },
+            label = { Text("Budget Amount ($)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
         )
 
         Text("Budget Period")
 
         Box {
-            OutlinedButton(
-                onClick = { expanded = true }
-            ) {
+            OutlinedButton(onClick = { expanded = true }) {
                 Text(period.name)
             }
 
@@ -107,64 +99,18 @@ fun BudgetTestScreen(
             }
         }
 
-        OutlinedTextField(
-            value = startDate,
-            onValueChange = { startDate = it },
-            label = { Text("Start Date (YYYY-MM-DD)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        OutlinedTextField(
-            value = endDate,
-            onValueChange = { endDate = it },
-            label = { Text("End Date (YYYY-MM-DD)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Checkbox(
-                checked = autoRenew,
-                onCheckedChange = { autoRenew = it }
-            )
-            Text("Auto Renew")
-        }
-
-        if (errorMessage.isNotEmpty()) {
+        if (uiState.errorMessage != null) {
             Text(
-                text = errorMessage,
+                text = uiState.errorMessage ?: "",
                 color = MaterialTheme.colorScheme.error
             )
         }
 
         Button(
             onClick = {
-                try {
-                    val budget = Budget(
-                        budgetId = 0,
-                        userId = userId.toInt(),
-                        categoryId = categoryId.toInt(),
-                        limitAmount = amount.toLong(),
-                        periodType = period,
-                        startDate = LocalDate.parse(startDate),
-                        endDate = LocalDate.parse(endDate),
-                        autoRenew = autoRenew,
-                        isActive = true
-                    )
-
-                    require(budget.limitAmount > 0) {
-                        "Amount must be greater than zero"
-                    }
-
-                    require(!budget.endDate.isBefore(budget.startDate)) {
-                        "End date cannot be before start date"
-                    }
-
-                    errorMessage = ""
-                    viewModel.addBudget(budget)
-
-                } catch (e: Exception) {
-                    errorMessage = e.message ?: "Invalid budget information"
-                }
+                val catId = categoryId.toIntOrNull() ?: 1
+                val amt = amountText.toDoubleOrNull() ?: 0.0
+                viewModel.addBudget(catId, amt, period)
             },
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -191,13 +137,9 @@ fun BudgetTestScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text("Budget ID: ${budget.budgetId}")
-                    Text("User ID: ${budget.userId}")
                     Text("Category ID: ${budget.categoryId}")
-                    Text("Amount: ${budget.limitAmount}")
+                    Text("Limit Amount Cents: ${budget.limitAmount}")
                     Text("Period: ${budget.periodType}")
-                    Text("Start: ${budget.startDate}")
-                    Text("End: ${budget.endDate}")
-                    Text("Auto Renew: ${budget.autoRenew}")
 
                     Button(
                         onClick = {
@@ -213,10 +155,4 @@ fun BudgetTestScreen(
             }
         }
     }
-}
-
-@Preview
-@Composable
-private fun PreviewBudget() {
-    BudgetTestScreen()
 }
