@@ -1,17 +1,15 @@
 package com.example.smartexpensetracker
 
-import android.Manifest
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -36,9 +34,12 @@ import com.example.smartexpensetracker.presentation.auth.AuthViewModel
 import com.example.smartexpensetracker.presentation.auth.SignInScreen
 import com.example.smartexpensetracker.presentation.auth.SignUpScreen
 import com.example.smartexpensetracker.presentation.budget.BudgetScreen
+import com.example.smartexpensetracker.presentation.budget.ManageBudgetScreen
+import com.example.smartexpensetracker.presentation.dasboard.AddTransactionBottomSheet
+import com.example.smartexpensetracker.presentation.dasboard.AllTransactionsScreen
+import com.example.smartexpensetracker.presentation.dasboard.TransactionViewModel
 import com.example.smartexpensetracker.presentation.settings.SettingsScreen
-import com.example.smartexpensetracker.presentation.transaction.AllTransactionsScreen
-import com.example.smartexpensetracker.presentation.transaction.TransactionViewModel
+import com.example.smartexpensetracker.ui.theme.SmartExpenseTrackerTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.serialization.Serializable
 
@@ -55,9 +56,6 @@ data object SignUpDestination
 data object HomeDestination
 
 @Serializable
-data object AllTransactionsDestination
-
-@Serializable
 data object ReportsDestination
 
 @Serializable
@@ -66,6 +64,12 @@ data object BudgetDestination
 @Serializable
 data object SettingsDestination
 
+@Serializable
+data object AllTransactionsDestination
+
+@Serializable
+data object ManageBudgetDestination
+
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
@@ -73,27 +77,35 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            MaterialTheme {
-                SmartExpenseNavigation()
+            var isDarkMode by remember { mutableStateOf(false) }
+            var selectedCurrency by remember { mutableStateOf("USD ($)") }
+
+            SmartExpenseTrackerTheme(darkTheme = isDarkMode) {
+                SmartExpenseNavigation(
+                    isDarkMode = isDarkMode,
+                    onDarkModeChanged = { isDarkMode = it },
+                    selectedCurrency = selectedCurrency,
+                    onCurrencyChanged = { selectedCurrency = it }
+                )
             }
         }
     }
 }
 
 @Composable
-fun SmartExpenseNavigation() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val permissionLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission()
-        ) { }
-        LaunchedEffect(Unit) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-
+fun SmartExpenseNavigation(
+    isDarkMode: Boolean = false,
+    onDarkModeChanged: (Boolean) -> Unit = {},
+    selectedCurrency: String = "USD ($)",
+    onCurrencyChanged: (String) -> Unit = {}
+) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+
+    val transactionViewModel: TransactionViewModel = hiltViewModel()
+    val transactionUiState by transactionViewModel.uiState.collectAsState()
+    var showAddSheet by remember { mutableStateOf(false) }
 
     val isAuthRoute = currentRoute?.contains("SignInDestination") == true ||
             currentRoute?.contains("SignUpDestination") == true
@@ -110,6 +122,9 @@ fun SmartExpenseNavigation() {
                             "budget" -> navController.navigateTab(BudgetDestination)
                             "settings" -> navController.navigateTab(SettingsDestination)
                         }
+                    },
+                    onAddClick = {
+                        showAddSheet = true
                     }
                 )
             }
@@ -163,43 +178,14 @@ fun SmartExpenseNavigation() {
             }
 
             composable<HomeDestination> {
-                val transactionViewModel: TransactionViewModel = hiltViewModel()
-                val uiState by transactionViewModel.uiState.collectAsState()
-
                 ExpenseTrackerUI(
-                    uiState = uiState,
+                    uiState = transactionUiState,
+                    selectedCurrency = selectedCurrency,
                     onAddClick = {
-                        transactionViewModel.openAddDialog()
+                        showAddSheet = true
                     },
-                    onTransactionClick = { transaction ->
-                        transactionViewModel.openEditDialog(transaction)
-                    },
-                    onConfirmAddTransaction = { amount, type, description, categoryId, accountId, note ->
-                        transactionViewModel.addTransaction(amount, type, description, categoryId, accountId, note)
-                    },
-                    onConfirmUpdateTransaction = { transactionId, amount, type, description, categoryId, accountId, note ->
-                        transactionViewModel.updateTransaction(transactionId, amount, type, description, categoryId, accountId, note)
-                    },
-                    onDeleteTransaction = { transaction ->
-                        transactionViewModel.deleteTransaction(transaction)
-                    },
-                    onDismissAddDialog = {
-                        transactionViewModel.closeAddDialog()
-                    },
-                    onSelectPeriod = { period ->
-                        transactionViewModel.selectPeriod(period)
-                    },
-                    onSeeAllClick = {
+                    onSeeAllTransactionsClick = {
                         navController.navigate(AllTransactionsDestination)
-                    },
-                    onSetBudgetClick = {
-                        navController.navigateTab(BudgetDestination)
-                    },
-                    onBellClick = {
-                        transactionViewModel.openNotificationsDialog()
-                    },
-                    onDismissNotificationsDialog = {
-                        transactionViewModel.closeNotificationsDialog()
                     },
                     onViewReportsClick = {
                         navController.navigateTab(ReportsDestination)
@@ -216,34 +202,18 @@ fun SmartExpenseNavigation() {
             }
 
             composable<AllTransactionsDestination> {
-                val transactionViewModel: TransactionViewModel = hiltViewModel()
-                val uiState by transactionViewModel.uiState.collectAsState()
-
                 AllTransactionsScreen(
-                    uiState = uiState,
-                    onBackClick = {
-                        navController.popBackStack()
-                    },
-                    onTransactionClick = { transaction ->
-                        transactionViewModel.openEditDialog(transaction)
-                    },
-                    onConfirmAddTransaction = { amount, type, description, categoryId, accountId, note ->
-                        transactionViewModel.addTransaction(amount, type, description, categoryId, accountId, note)
-                    },
-                    onConfirmUpdateTransaction = { transactionId, amount, type, description, categoryId, accountId, note ->
-                        transactionViewModel.updateTransaction(transactionId, amount, type, description, categoryId, accountId, note)
-                    },
-                    onDeleteTransaction = { transaction ->
-                        transactionViewModel.deleteTransaction(transaction)
-                    },
-                    onDismissAddDialog = {
-                        transactionViewModel.closeAddDialog()
-                    }
+                    transactions = transactionUiState.transactions,
+                    selectedCurrency = selectedCurrency,
+                    onBackClick = { navController.popBackStack() },
+                    onDeleteClick = { tx -> transactionViewModel.deleteTransaction(tx) }
                 )
             }
 
             composable<ReportsDestination> {
                 ReportsUI(
+                    uiState = transactionUiState,
+                    selectedCurrency = selectedCurrency,
                     onNavigateTab = { route ->
                         when (route.lowercase()) {
                             "home" -> navController.navigateTab(HomeDestination)
@@ -257,12 +227,26 @@ fun SmartExpenseNavigation() {
 
             composable<BudgetDestination> {
                 BudgetScreen(
-                    onManageBudgetClick = { }
+                    selectedCurrency = selectedCurrency,
+                    onManageBudgetClick = {
+                        navController.navigate(ManageBudgetDestination)
+                    }
+                )
+            }
+
+            composable<ManageBudgetDestination> {
+                ManageBudgetScreen(
+                    selectedCurrency = selectedCurrency,
+                    onBackClick = { navController.popBackStack() }
                 )
             }
 
             composable<SettingsDestination> {
                 SettingsScreen(
+                    isDarkMode = isDarkMode,
+                    onDarkModeChanged = onDarkModeChanged,
+                    selectedCurrency = selectedCurrency,
+                    onCurrencyChanged = onCurrencyChanged,
                     onSignOutClick = {
                         navController.navigate(SignInDestination) {
                             popUpTo<HomeDestination> { inclusive = true }
@@ -271,76 +255,133 @@ fun SmartExpenseNavigation() {
                 )
             }
         }
+
+        if (showAddSheet) {
+            AddTransactionBottomSheet(
+                categories = transactionUiState.categories,
+                onDismissRequest = { showAddSheet = false },
+                onSaveTransaction = { amount, type, categoryId, desc, note ->
+                    transactionViewModel.addTransaction(amount, type, categoryId, desc, note)
+                    showAddSheet = false
+                }
+            )
+        }
     }
 }
 
 @Composable
 fun AppBottomNavigationBar(
     currentRoute: String?,
-    onTabSelected: (String) -> Unit
+    onTabSelected: (String) -> Unit,
+    onAddClick: () -> Unit
 ) {
     val primaryPurple = Color(0xFF7047EB)
 
-    val items = listOf(
-        NavigationTabItem("Home", "home", Icons.Default.Home),
-        NavigationTabItem("Reports", "reports", Icons.Default.BarChart),
-        NavigationTabItem("Budget", "budget", Icons.Default.TrackChanges),
-        NavigationTabItem("Settings", "settings", Icons.Default.Settings)
-    )
-
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .navigationBarsPadding()
+                .padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            items.forEach { item ->
-                val isSelected = currentRoute?.contains(item.route, ignoreCase = true) == true
+            BottomNavItemColumn(
+                label = "Home",
+                icon = Icons.Default.Home,
+                isSelected = currentRoute?.contains("HomeDestination", ignoreCase = true) == true,
+                onClick = { onTabSelected("home") },
+                primaryPurple = primaryPurple
+            )
 
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .clickable { onTabSelected(item.route) }
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
+            BottomNavItemColumn(
+                label = "Reports",
+                icon = Icons.Default.BarChart,
+                isSelected = currentRoute?.contains("ReportsDestination", ignoreCase = true) == true,
+                onClick = { onTabSelected("reports") },
+                primaryPurple = primaryPurple
+            )
+
+            Box(
+                modifier = Modifier.padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                FloatingActionButton(
+                    onClick = onAddClick,
+                    containerColor = primaryPurple,
+                    contentColor = Color.White,
+                    shape = CircleShape,
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
+                    modifier = Modifier.size(52.dp)
                 ) {
                     Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.label,
-                        tint = if (isSelected) primaryPurple else Color(0xFF9CA3AF),
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = item.label,
-                        fontSize = 11.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) primaryPurple else Color(0xFF9CA3AF)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(24.dp)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(1.5.dp))
-                            .background(if (isSelected) primaryPurple else Color.Transparent)
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add Transaction",
+                        modifier = Modifier.size(28.dp)
                     )
                 }
             }
+
+            BottomNavItemColumn(
+                label = "Budget",
+                icon = Icons.Default.TrackChanges,
+                isSelected = currentRoute?.contains("BudgetDestination", ignoreCase = true) == true,
+                onClick = { onTabSelected("budget") },
+                primaryPurple = primaryPurple
+            )
+
+            BottomNavItemColumn(
+                label = "Settings",
+                icon = Icons.Default.Settings,
+                isSelected = currentRoute?.contains("SettingsDestination", ignoreCase = true) == true,
+                onClick = { onTabSelected("settings") },
+                primaryPurple = primaryPurple
+            )
         }
     }
 }
 
-private data class NavigationTabItem(
-    val label: String,
-    val route: String,
-    val icon: ImageVector
-)
+@Composable
+private fun BottomNavItemColumn(
+    label: String,
+    icon: ImageVector,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    primaryPurple: Color
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (isSelected) primaryPurple else Color(0xFF9CA3AF),
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = if (isSelected) primaryPurple else Color(0xFF9CA3AF)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .width(24.dp)
+                .height(3.dp)
+                .clip(RoundedCornerShape(1.5.dp))
+                .background(if (isSelected) primaryPurple else Color.Transparent)
+        )
+    }
+}
 
 private fun <T : Any> NavHostController.navigateTab(route: T) {
     navigate(route) {

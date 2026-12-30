@@ -5,55 +5,19 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.TrackChanges
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,114 +27,31 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.smartexpensetracker.core.common.formatCompactCurrency
-import com.example.smartexpensetracker.domain.usecase.BudgetWarningLevel
+import com.example.smartexpensetracker.domain.model.Category
 
 @Composable
 fun BudgetScreen(
     viewModel: BudgetViewModel = hiltViewModel(),
+    selectedCurrency: String = "USD ($)",
     onManageBudgetClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     val primaryPurple = Color(0xFF7047EB)
-    val backgroundLavender = Color(0xFFF9F8FD)
+    val backgroundLavender = MaterialTheme.colorScheme.background
     var dropdownExpanded by remember { mutableStateOf(false) }
 
-    var selectedItemForAction by remember { mutableStateOf<BudgetItemUi?>(null) }
-    var showDeleteConfirmDialog by remember { mutableStateOf<BudgetItemUi?>(null) }
-
-    if (uiState.isAddBudgetDialogOpen) {
-        AddBudgetDialog(
-            categories = uiState.categories,
-            editingBudget = uiState.selectedBudgetForEdit,
-            errorMessage = uiState.errorMessage,
-            onDismiss = { viewModel.closeAddBudgetDialog() },
-            onConfirm = { categoryId, limitDollars ->
-                val editing = uiState.selectedBudgetForEdit
-                if (editing != null) {
-                    viewModel.updateBudget(editing.budgetId, categoryId, limitDollars)
-                } else {
-                    viewModel.addBudget(categoryId, limitDollars)
-                }
-            }
-        )
-    }
-
-    // Action Dialog when tapping a budget row (Edit or Delete)
-    if (selectedItemForAction != null) {
-        val item = selectedItemForAction!!
-        AlertDialog(
-            onDismissRequest = { selectedItemForAction = null },
-            title = {
-                Text(text = "Manage ${item.categoryName} Budget", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            },
-            text = {
-                Text(text = "Choose an action for this budget limit.", fontSize = 14.sp)
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        selectedItemForAction = null
-                        viewModel.openAddBudgetDialog(item)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = primaryPurple)
-                ) {
-                    Text("Edit Budget", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        onClick = {
-                            selectedItemForAction = null
-                            showDeleteConfirmDialog = item
-                        }
-                    ) {
-                        Text("Delete", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
-                    }
-                    TextButton(onClick = { selectedItemForAction = null }) {
-                        Text("Cancel", color = Color.Gray)
-                    }
-                }
-            }
-        )
-    }
-
-    // Delete Confirmation Dialog
-    if (showDeleteConfirmDialog != null) {
-        val item = showDeleteConfirmDialog!!
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirmDialog = null },
-            title = {
-                Text(text = "Delete Budget", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            },
-            text = {
-                Text(text = "Are you sure you want to delete the budget for ${item.categoryName}?", fontSize = 14.sp)
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showDeleteConfirmDialog = null
-                        viewModel.deleteBudget(item.budgetId)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
-                ) {
-                    Text("Confirm Delete", fontWeight = FontWeight.Bold, color = Color.White)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirmDialog = null }) {
-                    Text("Cancel", color = Color.Gray)
-                }
-            }
-        )
-    }
+    val displayLimit = uiState.totalBudgetLimitDollars
+    val displayRemaining = uiState.remainingDollars
+    val displayUsedPct = uiState.usedPercentage
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -211,7 +92,7 @@ fun BudgetScreen(
                             text = "Budget",
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1F1D2B)
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
                             text = "Plan smarter, spend better",
@@ -221,12 +102,12 @@ fun BudgetScreen(
                     }
                 }
 
-                // Month Filter Selector Dropdown (This Month & Last Month)
+                // Month Filter Selector Dropdown
                 Box {
                     Surface(
                         onClick = { dropdownExpanded = true },
                         shape = RoundedCornerShape(20.dp),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.surface,
                         shadowElevation = 2.dp
                     ) {
                         Row(
@@ -244,7 +125,7 @@ fun BudgetScreen(
                                 text = uiState.selectedMonth,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF1F1D2B)
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Icon(
@@ -294,61 +175,89 @@ fun BudgetScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Monthly Budget (${uiState.selectedMonth})",
+                            text = "Monthly Budget",
                             fontSize = 13.sp,
                             color = Color.White.copy(alpha = 0.8f),
                             fontWeight = FontWeight.Medium
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = formatCompactCurrency(uiState.totalBudgetLimitDollars),
+                            text = formatCompactCurrency(displayLimit, selectedCurrency),
                             fontSize = 32.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Remaining Pill Badge
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = Color.White
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        if (displayLimit == 0.0) {
+                            // "Set Budget" Button when current budget is $0
+                            Button(
+                                onClick = { viewModel.openAddBudgetDialog(null) },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(20.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = "Check",
-                                    tint = if (uiState.remainingDollars >= 0) Color(0xFF10B981) else Color(0xFFEF4444),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "${formatCompactCurrency(uiState.remainingDollars)} remaining",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (uiState.remainingDollars >= 0) Color(0xFF10B981) else Color(0xFFEF4444)
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "Set Budget",
+                                        tint = primaryPurple,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Set Budget",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = primaryPurple
+                                    )
+                                }
+                            }
+                        } else {
+                            // Remaining Pill Badge
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = Color.White
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = "Check",
+                                        tint = if (displayRemaining >= 0) Color(0xFF10B981) else Color(0xFFEF4444),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "${formatCompactCurrency(displayRemaining, selectedCurrency)} ${if (displayRemaining >= 0) "remaining" else "over limit"}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (displayRemaining >= 0) Color(0xFF10B981) else Color(0xFFEF4444)
+                                    )
+                                }
                             }
                         }
                     }
 
-                    CircularProgressMeter(percentage = uiState.usedPercentage)
+                    // Circular Arc Progress Meter (% used)
+                    CircularProgressMeter(percentage = displayUsedPct)
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 3. Summary Cards Row (Income & Expense following selected month)
+            // 3. Summary Cards Row (Income & Expense)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Income Card
                 SummaryCard(
                     title = "Total Income",
-                    amount = formatCompactCurrency(uiState.totalMonthIncomeDollars),
-                    percentage = "↑ Income",
+                    amount = formatCompactCurrency(uiState.totalMonthIncomeDollars, selectedCurrency),
+                    percentage = "↑ +8%",
                     isPositive = true,
                     iconBgColor = Color(0xFFE6F7ED),
                     iconColor = Color(0xFF10B981),
@@ -356,10 +265,11 @@ fun BudgetScreen(
                     modifier = Modifier.weight(1f)
                 )
 
+                // Expense Card
                 SummaryCard(
                     title = "Total Expense",
-                    amount = formatCompactCurrency(uiState.totalMonthExpenseDollars),
-                    percentage = "↓ Expense",
+                    amount = formatCompactCurrency(uiState.totalMonthExpenseDollars, selectedCurrency),
+                    percentage = "↑ +12%",
                     isPositive = false,
                     iconBgColor = Color(0xFFFDE8E8),
                     iconColor = Color(0xFFEF4444),
@@ -380,17 +290,152 @@ fun BudgetScreen(
                     text = "Budget Categories",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1F1D2B)
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Row(
-                    modifier = Modifier.clickable {
-                        viewModel.openAddBudgetDialog(null)
-                        onManageBudgetClick()
-                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = primaryPurple.copy(alpha = 0.1f),
+                        modifier = Modifier.clickable { viewModel.openAddBudgetDialog(null) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Set Budget",
+                                tint = primaryPurple,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Set Budget",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryPurple
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.clickable { onManageBudgetClick() },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "See All",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primaryPurple
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = "Arrow",
+                            tint = primaryPurple,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Categories List
+            if (uiState.budgetItems.isEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 1.dp
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp, horizontal = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "No category budgets created yet ($0.00).",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Tap '+ Set Budget' to create your first category budget!",
+                                fontSize = 12.sp,
+                                color = Color.Gray,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            } else {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 1.dp
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        uiState.budgetItems.forEachIndexed { index, item ->
+                            val color = try {
+                                Color(android.graphics.Color.parseColor(item.colorHex))
+                            } catch (e: Exception) {
+                                primaryPurple
+                            }
+                            val categoryData = BudgetItemData(
+                                id = item.budgetId,
+                                name = item.categoryName,
+                                spent = formatCompactCurrency(item.spentDollars, selectedCurrency),
+                                total = formatCompactCurrency(item.limitDollars, selectedCurrency),
+                                progress = item.progress,
+                                color = color,
+                                iconBg = color.copy(alpha = 0.15f),
+                                icon = getCategoryIcon(item.categoryName)
+                            )
+
+                            BudgetItemRow(item = categoryData) {
+                                onManageBudgetClick()
+                            }
+
+                            if (index < uiState.budgetItems.size - 1) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(vertical = 12.dp),
+                                    thickness = 0.5.dp,
+                                    color = Color(0xFFF0F0F5)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // 5. Budget Tips Section
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "💡 Budget Tips",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Row(
+                    modifier = Modifier.clickable { },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Set Budget",
+                        text = "See All",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primaryPurple
@@ -407,178 +452,11 @@ fun BudgetScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            if (uiState.budgetItems.isEmpty()) {
-                // Empty state card when no budgets are set
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                    shadowElevation = 1.dp
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFECE6FF)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.TrackChanges,
-                                contentDescription = "Set Budget",
-                                tint = primaryPurple,
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
-                        Text(
-                            text = "No Category Budgets Set",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1F1D2B)
-                        )
-                        Text(
-                            text = "Set category budget limits to manage your monthly spending effectively.",
-                            fontSize = 13.sp,
-                            color = Color(0xFF808191),
-                            textAlign = TextAlign.Center
-                        )
-                        Button(
-                            onClick = {
-                                viewModel.openAddBudgetDialog(null)
-                                onManageBudgetClick()
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = primaryPurple)
-                        ) {
-                            Text("Set First Budget", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                    shadowElevation = 1.dp
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        uiState.budgetItems.forEachIndexed { index, item ->
-                            val color = when (item.warningLevel) {
-                                BudgetWarningLevel.OVER_BUDGET_100 -> Color(0xFFEF4444)
-                                BudgetWarningLevel.WARNING_80 -> Color(0xFFF59E0B)
-                                BudgetWarningLevel.NONE -> try {
-                                    Color(android.graphics.Color.parseColor(item.colorHex))
-                                } catch (e: Exception) {
-                                    primaryPurple
-                                }
-                            }
-                            val icon = when {
-                                item.categoryName.contains("Food", true) -> Icons.Default.Restaurant
-                                item.categoryName.contains("Transport", true) -> Icons.Default.DirectionsCar
-                                item.categoryName.contains("Shop", true) -> Icons.Default.ShoppingBag
-                                item.categoryName.contains("Entertainment", true) -> Icons.Default.SportsEsports
-                                else -> Icons.Default.MoreHoriz
-                            }
-
-                            BudgetItemRow(
-                                item = BudgetItemData(
-                                    name = item.categoryName,
-                                    spent = formatCompactCurrency(item.spentDollars),
-                                    total = formatCompactCurrency(item.limitDollars),
-                                    progress = item.progress,
-                                    warningLevel = item.warningLevel,
-                                    color = color,
-                                    iconBg = color.copy(alpha = 0.15f),
-                                    icon = icon
-                                ),
-                                onClick = {
-                                    selectedItemForAction = item
-                                }
-                            )
-
-                            if (index < uiState.budgetItems.size - 1) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(vertical = 12.dp),
-                                    thickness = 0.5.dp,
-                                    color = Color(0xFFF0F0F5)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // 5. Budget Tips Section (Dynamic based on state)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "💡 Budget Tips",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1F1D2B)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            val hasNoBudgets = uiState.budgetItems.isEmpty()
-            val hasOverBudget = uiState.budgetItems.any { it.warningLevel == BudgetWarningLevel.OVER_BUDGET_100 }
-            val hasNearLimit = uiState.budgetItems.any { it.warningLevel == BudgetWarningLevel.WARNING_80 }
-
-            val (tipTitle, tipText, tipIcon, tipIconTint, tipBg) = when {
-                hasNoBudgets -> {
-                    Tuple5(
-                        "No Budgets Set",
-                        "Set category budgets to track your spending and get smart financial tips.",
-                        Icons.Default.TrackChanges,
-                        primaryPurple,
-                        Color(0xFFF4F0FF)
-                    )
-                }
-                hasOverBudget -> {
-                    Tuple5(
-                        "Over Budget Alert!",
-                        "You have exceeded your budget limits in one or more categories. Review your expenses to avoid further overspending.",
-                        Icons.Default.Warning,
-                        Color(0xFFEF4444),
-                        Color(0xFFFDE8E8)
-                    )
-                }
-                hasNearLimit -> {
-                    Tuple5(
-                        "Approaching Limit",
-                        "You're getting close to your budget limits. Monitor your spending carefully for the rest of the month.",
-                        Icons.Default.Warning,
-                        Color(0xFFF59E0B),
-                        Color(0xFFFFF8E1)
-                    )
-                }
-                else -> {
-                    Tuple5(
-                        "You're on track!",
-                        "Keep going! You have ${formatCompactCurrency(uiState.remainingDollars)} left in budgeted limits.",
-                        Icons.Default.AccountBalanceWallet,
-                        primaryPurple,
-                        Color(0xFFF4F0FF)
-                    )
-                }
-            }
-
+            // Tips Card Banner
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                color = tipBg
+                color = Color(0xFFF4F0FF)
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -588,12 +466,12 @@ fun BudgetScreen(
                         modifier = Modifier
                             .size(52.dp)
                             .clip(CircleShape)
-                            .background(tipIconTint),
+                            .background(primaryPurple),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = tipIcon,
-                            contentDescription = "Tip Icon",
+                            imageVector = Icons.Default.AccountBalanceWallet,
+                            contentDescription = "Wallet",
                             tint = Color.White,
                             modifier = Modifier.size(28.dp)
                         )
@@ -603,14 +481,16 @@ fun BudgetScreen(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = tipTitle,
+                            text = if (displayLimit == 0.0) "No Budget Set Yet" else if (displayRemaining >= 0) "You're on track!" else "Budget Alert!",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF1F1D2B)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = tipText,
+                            text = if (displayLimit == 0.0) "Tap '+ Set Budget' to define your monthly spending goals."
+                            else if (displayRemaining >= 0) "Keep going! You have ${formatCompactCurrency(displayRemaining, selectedCurrency)} left this month."
+                            else "You have exceeded your monthly budget by ${formatCompactCurrency(-displayRemaining, selectedCurrency)}.",
                             fontSize = 12.sp,
                             color = Color(0xFF6B7280)
                         )
@@ -619,7 +499,7 @@ fun BudgetScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                         contentDescription = "Growth",
-                        tint = tipIconTint,
+                        tint = primaryPurple,
                         modifier = Modifier.size(36.dp)
                     )
                 }
@@ -627,10 +507,122 @@ fun BudgetScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
         }
+
+        // Manage/Add Budget Dialog
+        if (uiState.isAddBudgetDialogOpen) {
+            ManageBudgetDialog(
+                categories = uiState.categories,
+                editingBudget = uiState.selectedBudgetForEdit,
+                onDismiss = { viewModel.closeAddBudgetDialog() },
+                onSave = { categoryId, limitDollars ->
+                    if (uiState.selectedBudgetForEdit != null) {
+                        viewModel.updateBudget(uiState.selectedBudgetForEdit!!.budgetId, categoryId, limitDollars)
+                    } else {
+                        viewModel.addBudget(categoryId, limitDollars)
+                    }
+                }
+            )
+        }
     }
 }
 
-private data class Tuple5<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)
+@Composable
+private fun ManageBudgetDialog(
+    categories: List<Category>,
+    editingBudget: BudgetItemUi?,
+    onDismiss: () -> Unit,
+    onSave: (categoryId: Int, limitDollars: Double) -> Unit
+) {
+    var selectedCategoryId by remember { mutableIntStateOf(editingBudget?.categoryId ?: categories.firstOrNull()?.categoryId ?: 1) }
+    var limitText by remember { mutableStateOf(editingBudget?.limitDollars?.toString() ?: "") }
+    val primaryPurple = Color(0xFF7047EB)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = if (editingBudget != null) "Edit Category Budget" else "Set Category Budget",
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    text = "Category",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Gray
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categories.forEach { category ->
+                        val isSelected = selectedCategoryId == category.categoryId
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSelected) primaryPurple else Color(0xFFF3F4F6),
+                            modifier = Modifier.clickable { selectedCategoryId = category.categoryId }
+                        ) {
+                            Text(
+                                text = category.categoryName,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) Color.White else Color(0xFF4B5563),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = limitText,
+                    onValueChange = { limitText = it },
+                    label = { Text("Monthly Limit ($)") },
+                    placeholder = { Text("e.g. 300.00") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val limit = limitText.toDoubleOrNull() ?: 0.0
+                    if (limit > 0) {
+                        onSave(selectedCategoryId, limit)
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = primaryPurple)
+            ) {
+                Text("Save Budget")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = Color.Gray)
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+private fun getCategoryIcon(categoryName: String): ImageVector {
+    return when {
+        categoryName.contains("Food", ignoreCase = true) -> Icons.Default.Restaurant
+        categoryName.contains("Transp", ignoreCase = true) -> Icons.Default.DirectionsCar
+        categoryName.contains("Shop", ignoreCase = true) -> Icons.Default.ShoppingBag
+        categoryName.contains("Entertain", ignoreCase = true) -> Icons.Default.SportsEsports
+        else -> Icons.Default.MoreHoriz
+    }
+}
 
 @Composable
 fun SummaryCard(
@@ -646,7 +638,7 @@ fun SummaryCard(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shadowElevation = 1.dp
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -680,7 +672,7 @@ fun SummaryCard(
                 text = amount,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF1F1D2B)
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Spacer(modifier = Modifier.height(2.dp))
@@ -696,11 +688,11 @@ fun SummaryCard(
 }
 
 private data class BudgetItemData(
+    val id: Int,
     val name: String,
     val spent: String,
     val total: String,
     val progress: Float,
-    val warningLevel: BudgetWarningLevel = BudgetWarningLevel.NONE,
     val color: Color,
     val iconBg: Color,
     val icon: ImageVector
@@ -709,10 +701,10 @@ private data class BudgetItemData(
 @Composable
 private fun BudgetItemRow(
     item: BudgetItemData,
-    onClick: () -> Unit = {}
+    onClick: () -> Unit
 ) {
     val animatedProgress by animateFloatAsState(
-        targetValue = item.progress,
+        targetValue = item.progress.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 800),
         label = "ProgressAnimation"
     )
@@ -720,8 +712,7 @@ private fun BudgetItemRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(vertical = 4.dp),
+            .clickable { onClick() },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -742,34 +733,12 @@ private fun BudgetItemRow(
         Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = item.name,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1F1D2B)
-                )
-
-                if (item.warningLevel != BudgetWarningLevel.NONE) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (item.warningLevel == BudgetWarningLevel.OVER_BUDGET_100) Color(0xFFFDE8E8) else Color(0xFFFFF8E1)
-                    ) {
-                        Text(
-                            text = if (item.warningLevel == BudgetWarningLevel.OVER_BUDGET_100) "Over Budget" else "Near Limit",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (item.warningLevel == BudgetWarningLevel.OVER_BUDGET_100) Color(0xFFEF4444) else Color(0xFFF59E0B),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-
+            Text(
+                text = item.name,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "${item.spent} / ${item.total}",
@@ -795,11 +764,11 @@ private fun BudgetItemRow(
                 text = "${(item.progress * 100).toInt()}%",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = item.color
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.width(2.dp))
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = Icons.Default.KeyboardArrowRight,
                 contentDescription = "Details",
                 tint = Color.Gray,
                 modifier = Modifier.size(16.dp)
@@ -811,7 +780,7 @@ private fun BudgetItemRow(
 @Composable
 private fun CircularProgressMeter(percentage: Float) {
     val animatedPercent by animateFloatAsState(
-        targetValue = percentage,
+        targetValue = percentage.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 1000),
         label = "CircularProgress"
     )
@@ -822,7 +791,6 @@ private fun CircularProgressMeter(percentage: Float) {
     ) {
         Canvas(modifier = Modifier.size(90.dp)) {
             val strokeWidth = 10.dp.toPx()
-            // Track background arc
             drawArc(
                 color = Color.White.copy(alpha = 0.25f),
                 startAngle = 140f,
@@ -830,7 +798,6 @@ private fun CircularProgressMeter(percentage: Float) {
                 useCenter = false,
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
-            // Progress arc
             drawArc(
                 color = Color.White,
                 startAngle = 140f,
@@ -853,5 +820,13 @@ private fun CircularProgressMeter(percentage: Float) {
                 color = Color.White.copy(alpha = 0.8f)
             )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun BudgetScreenPreview() {
+    MaterialTheme {
+        BudgetScreen()
     }
 }

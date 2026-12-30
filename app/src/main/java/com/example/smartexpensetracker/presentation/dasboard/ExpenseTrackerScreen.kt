@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,12 +23,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -38,16 +38,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,16 +64,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.smartexpensetracker.core.common.formatCompactCurrency
 import com.example.smartexpensetracker.data.local.converter.CategoryType
 import com.example.smartexpensetracker.data.local.converter.TransactionType
-import com.example.smartexpensetracker.domain.model.Transaction
-import com.example.smartexpensetracker.domain.usecase.BudgetWarningLevel
-import com.example.smartexpensetracker.presentation.transaction.AddTransactionDialog
-import com.example.smartexpensetracker.presentation.transaction.TransactionUiState
+import com.example.smartexpensetracker.domain.model.Category
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -85,15 +86,13 @@ data class ExpenseCategory(
 )
 
 data class TransactionItem(
-    val id: Int,
     val title: String,
     val dateTime: String,
     val amount: String,
     val isIncome: Boolean,
     val icon: ImageVector,
     val iconTint: Color,
-    val iconBg: Color,
-    val rawTransaction: Transaction
+    val iconBg: Color
 )
 
 // --- Color Palette ---
@@ -108,207 +107,136 @@ val GreenBgLight = Color(0xFFE6F7ED)
 val RedExpense = Color(0xFFEF4444)
 val RedBgLight = Color(0xFFFDE8E8)
 
+private fun formatDate(timestamp: Long): String {
+    val sdf = SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault())
+    return sdf.format(Date(timestamp))
+}
+
+private fun isTimestampInPeriod(timestamp: Long, period: String): Boolean {
+    if (period == "All Time") return true
+    val calTx = Calendar.getInstance().apply { timeInMillis = timestamp }
+    val calNow = Calendar.getInstance()
+
+    return when (period) {
+        "This Month" -> {
+            calTx.get(Calendar.YEAR) == calNow.get(Calendar.YEAR) &&
+                    calTx.get(Calendar.MONTH) == calNow.get(Calendar.MONTH)
+        }
+        "Last Month" -> {
+            val calLast = Calendar.getInstance().apply { add(Calendar.MONTH, -1) }
+            calTx.get(Calendar.YEAR) == calLast.get(Calendar.YEAR) &&
+                    calTx.get(Calendar.MONTH) == calLast.get(Calendar.MONTH)
+        }
+        else -> {
+            try {
+                val sdf = SimpleDateFormat("MMM yyyy", Locale.US)
+                val filterDate = sdf.parse(period)
+                if (filterDate != null) {
+                    val calFilter = Calendar.getInstance().apply { time = filterDate }
+                    calTx.get(Calendar.YEAR) == calFilter.get(Calendar.YEAR) &&
+                            calTx.get(Calendar.MONTH) == calFilter.get(Calendar.MONTH)
+                } else true
+            } catch (e: Exception) {
+                true
+            }
+        }
+    }
+}
+
 // --- Main Screen ---
 @Composable
 fun ExpenseTrackerScreen(
     uiState: TransactionUiState = TransactionUiState(),
+    selectedCurrency: String = "USD ($)",
     onAddClick: () -> Unit = {},
-    onTransactionClick: (Transaction) -> Unit = {},
+    onSeeAllTransactionsClick: () -> Unit = {},
     onConfirmAddTransaction: (
-        amountDollars: Double,
+        amount: Double,
         type: TransactionType,
         description: String,
         categoryId: Int,
         accountId: Int,
         note: String?
     ) -> Unit = { _, _, _, _, _, _ -> },
-    onConfirmUpdateTransaction: (
-        transactionId: Int,
-        amountDollars: Double,
-        type: TransactionType,
-        description: String,
-        categoryId: Int,
-        accountId: Int,
-        note: String?
-    ) -> Unit = { _, _, _, _, _, _, _ -> },
-    onDeleteTransaction: (Transaction) -> Unit = {},
     onDismissAddDialog: () -> Unit = {},
-    onSelectPeriod: (String) -> Unit = {},
-    onSeeAllClick: () -> Unit = {},
-    onSetBudgetClick: () -> Unit = {},
-    onBellClick: () -> Unit = {},
-    onDismissNotificationsDialog: () -> Unit = {},
     onViewReportsClick: () -> Unit = {},
     onNavigateTab: (String) -> Unit = {}
 ) {
-    val expenseTransactions = uiState.transactions.filter { it.transactionType == TransactionType.EXPENSE }
-    val totalExpDollars = uiState.totalExpense
+    var selectedPeriod by remember { mutableStateOf("This Month") }
+    var showMonthYearPicker by remember { mutableStateOf(false) }
 
-    val categories = remember(uiState.transactions, uiState.categories) {
-        uiState.categories.filter { it.type == CategoryType.EXPENSE }.map { category ->
-            val catTotalCents = expenseTransactions.filter { it.categoryId == category.categoryId }.sumOf { it.amount }
-            val catTotalDollars = catTotalCents.toDouble() / 100.0
-            val percentage = if (totalExpDollars > 0) ((catTotalDollars / totalExpDollars) * 100).toInt() else 0
-            val colorHex = category.color ?: "#7047EB"
+    val filteredTxList = remember(uiState.transactions, selectedPeriod) {
+        uiState.transactions.filter { isTimestampInPeriod(it.date, selectedPeriod) }
+    }
+
+    val totalIncomeAmount = remember(filteredTxList) {
+        filteredTxList
+            .filter { it.transactionType == TransactionType.INCOME }
+            .sumOf { it.amount } / 100.0
+    }
+
+    val totalExpenseAmount = remember(filteredTxList) {
+        filteredTxList
+            .filter { it.transactionType == TransactionType.EXPENSE }
+            .sumOf { it.amount } / 100.0
+    }
+
+    val totalBalanceAmount = remember(totalIncomeAmount, totalExpenseAmount, uiState.baseOpeningBalance) {
+        uiState.baseOpeningBalance + totalIncomeAmount - totalExpenseAmount
+    }
+
+    val categories = remember(filteredTxList, uiState.categories, selectedCurrency) {
+        val expenseTxList = filteredTxList.filter { it.transactionType == TransactionType.EXPENSE }
+        val sumExpense = expenseTxList.sumOf { it.amount } / 100.0
+
+        val sourceCategories = if (uiState.categories.isNotEmpty()) {
+            uiState.categories.filter { it.type == CategoryType.EXPENSE }
+        } else {
+            emptyList()
+        }
+
+        sourceCategories.map { cat ->
+            val catSum = expenseTxList.filter { it.categoryId == cat.categoryId }.sumOf { it.amount } / 100.0
+            val pct = if (sumExpense > 0) ((catSum / sumExpense) * 100).toInt() else 0
+            val colorHex = cat.color ?: "#7047EB"
             val parsedColor = try {
                 Color(android.graphics.Color.parseColor(colorHex))
             } catch (e: Exception) {
                 Color(0xFF7047EB)
             }
             ExpenseCategory(
-                name = category.categoryName,
-                percentage = percentage,
-                amount = formatCompactCurrency(catTotalDollars),
+                name = cat.categoryName,
+                percentage = pct,
+                amount = formatCompactCurrency(catSum, selectedCurrency),
                 color = parsedColor
             )
-        }.filter { it.percentage > 0 }
-    }
-
-    val transactions = remember(uiState.transactions, uiState.categories) {
-        if (uiState.transactions.isNotEmpty()) {
-            uiState.transactions.map { tx ->
-                val category = uiState.categories.find { it.categoryId == tx.categoryId }
-                val isIncome = tx.transactionType == TransactionType.INCOME
-                val amountDollars = tx.amount.toDouble() / 100.0
-                val amountStr = if (isIncome) "+${formatCompactCurrency(amountDollars)}" else "-${formatCompactCurrency(amountDollars)}"
-                val icon = if (isIncome) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward
-                val iconTint = if (isIncome) GreenIncome else PurplePrimary
-                val iconBg = if (isIncome) GreenBgLight else Color(0xFFF3EFFF)
-
-                TransactionItem(
-                    id = tx.transactionId,
-                    title = tx.description.ifBlank { category?.categoryName ?: "Transaction" },
-                    dateTime = formatDate(tx.date),
-                    amount = amountStr,
-                    isIncome = isIncome,
-                    icon = icon,
-                    iconTint = iconTint,
-                    iconBg = iconBg,
-                    rawTransaction = tx
-                )
-            }
-        } else {
-            emptyList()
         }
     }
 
-    if (uiState.isAddDialogOpen) {
-        AddTransactionDialog(
-            editingTransaction = uiState.selectedTransactionForEdit,
-            categories = uiState.categories,
-            accounts = uiState.accounts,
-            errorMessage = uiState.errorMessage,
-            onDismiss = onDismissAddDialog,
-            onConfirmAdd = onConfirmAddTransaction,
-            onConfirmUpdate = onConfirmUpdateTransaction,
-            onDelete = onDeleteTransaction
-        )
-    }
+    val transactions = remember(filteredTxList, uiState.categories, selectedCurrency) {
+        filteredTxList.take(6).map { tx ->
+            val cat = uiState.categories.find { it.categoryId == tx.categoryId }
+            val isIncome = tx.transactionType == TransactionType.INCOME
+            val amtInDollars = tx.amount / 100.0
+            val amtStr = (if (isIncome) "+" else "-") + formatCompactCurrency(amtInDollars, selectedCurrency)
+            val icon = if (isIncome) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward
+            val iconTint = if (isIncome) GreenIncome else Color(0xFF7047EB)
+            val iconBg = if (isIncome) GreenBgLight else Color(0xFFF3EFFF)
 
-    if (uiState.isNotificationsDialogOpen) {
-        AlertDialog(
-            onDismissRequest = onDismissNotificationsDialog,
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = if (uiState.hasBudgetWarnings) RedExpense else Color(0xFFF59E0B),
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Budget Warnings", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                }
-            },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (uiState.activeWarnings.isEmpty()) {
-                        Text(
-                            text = "No budget warnings! You are spending within your set budgets.",
-                            fontSize = 14.sp,
-                            color = TextSecondary
-                        )
-                    } else {
-                        uiState.activeWarnings.forEach { warning ->
-                            val isOver = warning.warningLevel == BudgetWarningLevel.OVER_BUDGET_100
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isOver) RedBgLight else Color(0xFFFFF8E1),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column {
-                                        Text(
-                                            text = warning.categoryName,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                            color = TextPrimary
-                                        )
-                                        Text(
-                                            text = "${formatCompactCurrency(warning.spentDollars)} / ${formatCompactCurrency(warning.limitDollars)}",
-                                            fontSize = 12.sp,
-                                            color = TextSecondary
-                                        )
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = if (isOver) RedExpense else Color(0xFFF59E0B)
-                                    ) {
-                                        Text(
-                                            text = if (isOver) "OVER BUDGET" else "80% USED",
-                                            color = Color.White,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onDismissNotificationsDialog()
-                        onSetBudgetClick()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary)
-                ) {
-                    Text("Manage Budgets", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissNotificationsDialog) {
-                    Text("Close", color = Color.Gray)
-                }
-            }
-        )
+            TransactionItem(
+                title = tx.description.ifBlank { cat?.categoryName ?: "Transaction" },
+                dateTime = formatDate(tx.date),
+                amount = amtStr,
+                isIncome = isIncome,
+                icon = icon,
+                iconTint = iconTint,
+                iconBg = iconBg
+            )
+        }
     }
 
     Scaffold(
-        containerColor = BgLight,
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onAddClick,
-                containerColor = PurplePrimary,
-                contentColor = Color.White,
-                shape = CircleShape,
-                modifier = Modifier
-                    .offset(y = 12.dp)
-                    .size(56.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add", modifier = Modifier.size(28.dp))
-            }
-        }
+        containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -327,79 +255,29 @@ fun ExpenseTrackerScreen(
                 verticalArrangement = Arrangement.spacedBy(20.dp),
                 contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp)
             ) {
-                item {
-                    TopAppBarSection(
-                        hasBudgetWarnings = uiState.hasBudgetWarnings,
-                        onBellClick = onBellClick
-                    )
-                }
-                item { GreetingSection(userName = uiState.currentUser?.name ?: "Odom") }
+                item { TopAppBarSection() }
+                item { GreetingSection(userName = uiState.userName) }
                 item {
                     BalanceCard(
-                        totalBalance = uiState.totalBalance,
-                        selectedPeriod = uiState.selectedPeriod,
-                        onSelectPeriod = onSelectPeriod
-                    )
-                }
-                item { IncomeExpenseRow(totalIncome = uiState.totalIncome, totalExpense = uiState.totalExpense) }
-
-                // Budget Warning Card on Home Screen
-                if (uiState.hasBudgetWarnings) {
-                    item {
-                        val topWarning = uiState.activeWarnings.first()
-                        val isOver = topWarning.warningLevel == BudgetWarningLevel.OVER_BUDGET_100
-                        val warningMsg = if (isOver) {
-                            "🚨 ${topWarning.categoryName} is Over Budget! You spent ${formatCompactCurrency(topWarning.spentDollars)} of ${formatCompactCurrency(topWarning.limitDollars)}."
-                        } else {
-                            "⚠️ ${topWarning.categoryName} is at ${(topWarning.percentage * 100).toInt()}% of budget (${formatCompactCurrency(topWarning.spentDollars)} / ${formatCompactCurrency(topWarning.limitDollars)})."
-                        }
-
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onBellClick() },
-                            shape = RoundedCornerShape(22.dp),
-                            color = if (isOver) RedBgLight else Color(0xFFFFF8E1),
-                            shadowElevation = 2.dp
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(18.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isOver) RedExpense else Color(0xFFF59E0B)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Warning,
-                                        contentDescription = "Warning",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (isOver) "Over Budget Warning" else "Budget Limit Warning",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextPrimary
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = warningMsg,
-                                        fontSize = 13.sp,
-                                        color = TextSecondary
-                                    )
-                                }
+                        balance = totalBalanceAmount,
+                        selectedCurrency = selectedCurrency,
+                        selectedPeriod = selectedPeriod,
+                        onPeriodSelected = { period ->
+                            if (period == "Select Month & Year") {
+                                showMonthYearPicker = true
+                            } else {
+                                selectedPeriod = period
                             }
                         }
-                    }
+                    )
                 }
-
+                item {
+                    IncomeExpenseRow(
+                        income = totalIncomeAmount,
+                        expense = totalExpenseAmount,
+                        selectedCurrency = selectedCurrency
+                    )
+                }
                 item {
                     ExpenseOverviewSection(
                         categories = categories,
@@ -408,32 +286,31 @@ fun ExpenseTrackerScreen(
                 }
                 item {
                     SmartInsightCard(
-                        message = "You spent ${formatCompactCurrency(uiState.totalExpense)} in ${uiState.selectedPeriod.lowercase()}. Setting a limit can help you save more!",
-                        onActionClick = onSetBudgetClick
+                        message = "You spent ${formatCompactCurrency(totalExpenseAmount, selectedCurrency)} during $selectedPeriod. Track categories to stay within budget!"
                     )
                 }
                 item {
                     RecentTransactionsSection(
                         transactions = transactions,
-                        onTransactionClick = onTransactionClick,
-                        onSeeAllClick = onSeeAllClick
+                        onSeeAllClick = onSeeAllTransactionsClick
                     )
                 }
             }
         }
+
+        if (showMonthYearPicker) {
+            MonthYearPickerDialog(
+                onDismiss = { showMonthYearPicker = false },
+                onMonthYearSelected = { monthYearStr ->
+                    selectedPeriod = monthYearStr
+                }
+            )
+        }
     }
 }
 
-private fun formatDate(timestamp: Long): String {
-    val sdf = SimpleDateFormat("MMM d, yyyy • hh:mm a", Locale.getDefault())
-    return sdf.format(Date(timestamp))
-}
-
 @Composable
-fun TopAppBarSection(
-    hasBudgetWarnings: Boolean = false,
-    onBellClick: () -> Unit = {}
-) {
+fun TopAppBarSection() {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -461,41 +338,39 @@ fun TopAppBarSection(
                 text = "Smart Expense\nTracker",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onBackground,
                 lineHeight = 18.sp
             )
         }
 
         Box(contentAlignment = Alignment.TopEnd) {
-            IconButton(onClick = onBellClick) {
+            IconButton(onClick = { }) {
                 Icon(
                     imageVector = Icons.Outlined.Notifications,
                     contentDescription = "Notifications",
-                    tint = TextPrimary,
+                    tint = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.size(26.dp)
                 )
             }
-            if (hasBudgetWarnings) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 10.dp, end = 10.dp)
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(RedExpense)
-                )
-            }
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp, end = 10.dp)
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(RedExpense)
+            )
         }
     }
 }
 
 @Composable
-fun GreetingSection(userName: String = "Odom") {
+fun GreetingSection(userName: String = "User") {
     Column {
         Text(
             text = "Hello, $userName 👋",
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
-            color = TextPrimary
+            color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
@@ -508,13 +383,13 @@ fun GreetingSection(userName: String = "Odom") {
 
 @Composable
 fun BalanceCard(
-    totalBalance: Double = 1250.0,
+    balance: Double = 1250.0,
+    selectedCurrency: String = "USD ($)",
     selectedPeriod: String = "This Month",
-    onSelectPeriod: (String) -> Unit = {}
+    onPeriodSelected: (String) -> Unit = {}
 ) {
     var isBalanceVisible by remember { mutableStateOf(true) }
-    var periodDropdownExpanded by remember { mutableStateOf(false) }
-    val periodOptions = listOf("This Month", "Last Month", "This Year", "All Time")
+    var dropdownExpanded by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -553,9 +428,9 @@ fun BalanceCard(
 
                 Box {
                     Surface(
-                        color = Color.White.copy(alpha = 0.18f),
+                        color = Color.White.copy(alpha = 0.22f),
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.clickable { periodDropdownExpanded = true }
+                        modifier = Modifier.clickable { dropdownExpanded = true }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -565,7 +440,7 @@ fun BalanceCard(
                                 text = selectedPeriod,
                                 color = Color.White,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.SemiBold
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Icon(
@@ -578,15 +453,28 @@ fun BalanceCard(
                     }
 
                     DropdownMenu(
-                        expanded = periodDropdownExpanded,
-                        onDismissRequest = { periodDropdownExpanded = false }
+                        expanded = dropdownExpanded,
+                        onDismissRequest = { dropdownExpanded = false }
                     ) {
-                        periodOptions.forEach { period ->
+                        listOf("This Month", "Last Month", "Select Month & Year", "All Time").forEach { period ->
                             DropdownMenuItem(
-                                text = { Text(period) },
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (period.contains("Select Month")) {
+                                            Icon(
+                                                imageVector = Icons.Default.CalendarMonth,
+                                                contentDescription = null,
+                                                tint = PurplePrimary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                        }
+                                        Text(period)
+                                    }
+                                },
                                 onClick = {
-                                    onSelectPeriod(period)
-                                    periodDropdownExpanded = false
+                                    onPeriodSelected(period)
+                                    dropdownExpanded = false
                                 }
                             )
                         }
@@ -603,14 +491,14 @@ fun BalanceCard(
             ) {
                 Column {
                     Text(
-                        text = if (isBalanceVisible) formatCompactCurrency(totalBalance) else "••••••••",
+                        text = if (isBalanceVisible) formatCompactCurrency(balance, selectedCurrency) else "••••••••",
                         color = Color.White,
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "↑ $selectedPeriod balance",
+                        text = "Filtered by $selectedPeriod",
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 12.sp
                     )
@@ -650,7 +538,92 @@ fun BalanceCard(
 }
 
 @Composable
-fun IncomeExpenseRow(totalIncome: Double = 1800.0, totalExpense: Double = 550.0) {
+fun MonthYearPickerDialog(
+    onDismiss: () -> Unit,
+    onMonthYearSelected: (String) -> Unit
+) {
+    var selectedYear by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.YEAR)) }
+    val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    val primaryPurple = Color(0xFF7047EB)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { selectedYear -= 1 }) {
+                    Icon(imageVector = Icons.Default.ChevronLeft, contentDescription = "Prev Year")
+                }
+                Text(
+                    text = "$selectedYear",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                IconButton(onClick = { selectedYear += 1 }) {
+                    Icon(imageVector = Icons.Default.ChevronRight, contentDescription = "Next Year")
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Select Month & Year",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.Gray
+                )
+
+                val rows = months.chunked(3)
+                rows.forEach { rowMonths ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowMonths.forEach { monthName ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = primaryPurple.copy(alpha = 0.1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        onMonthYearSelected("$monthName $selectedYear")
+                                        onDismiss()
+                                    }
+                            ) {
+                                Text(
+                                    text = monthName,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = primaryPurple,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 10.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = Color.Gray)
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+@Composable
+fun IncomeExpenseRow(
+    income: Double = 1800.0,
+    expense: Double = 550.0,
+    selectedCurrency: String = "USD ($)"
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -658,24 +631,24 @@ fun IncomeExpenseRow(totalIncome: Double = 1800.0, totalExpense: Double = 550.0)
         StatCard(
             modifier = Modifier.weight(1f),
             title = "Total Income",
-            amount = formatCompactCurrency(totalIncome),
-            trend = "↑ Income",
+            amount = formatCompactCurrency(income, selectedCurrency),
+            trend = "↑ +8%",
             trendColor = GreenIncome,
             icon = Icons.Default.ArrowDownward,
             iconColor = GreenIncome,
             iconBg = Color(0xFFE6F7ED),
-            cardBg = Color.White
+            cardBg = MaterialTheme.colorScheme.surface
         )
         StatCard(
             modifier = Modifier.weight(1f),
             title = "Total Expense",
-            amount = formatCompactCurrency(totalExpense),
-            trend = "↓ Expense",
+            amount = formatCompactCurrency(expense, selectedCurrency),
+            trend = "↑ +12%",
             trendColor = RedExpense,
             icon = Icons.Default.ArrowUpward,
             iconColor = RedExpense,
             iconBg = Color(0xFFFDE8E8),
-            cardBg = Color.White
+            cardBg = MaterialTheme.colorScheme.surface
         )
     }
 }
@@ -725,7 +698,7 @@ fun StatCard(
                     text = amount,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = trend,
@@ -744,7 +717,7 @@ fun ExpenseOverviewSection(
     onViewDetailsClick: () -> Unit
 ) {
     Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(24.dp),
         shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
@@ -760,10 +733,10 @@ fun ExpenseOverviewSection(
                         text = "Expense Overview",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Monthly category breakdown",
+                        text = "Category breakdown",
                         fontSize = 12.sp,
                         color = TextSecondary
                     )
@@ -791,40 +764,41 @@ fun ExpenseOverviewSection(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (categories.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No expense categories or transactions recorded yet",
-                        fontSize = 13.sp,
-                        color = TextSecondary
-                    )
-                }
-            } else {
-                // Multi-segment Category Progress Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                ) {
-                    categories.forEach { category ->
+            val totalPct = categories.sumOf { it.percentage }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+            ) {
+                if (totalPct > 0) {
+                    categories.filter { it.percentage > 0 }.forEach { category ->
                         Box(
                             modifier = Modifier
-                                .weight(category.percentage.toFloat().coerceAtLeast(1f))
+                                .weight(category.percentage.toFloat())
                                 .fillMaxSize()
                                 .background(category.color)
                         )
                     }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFE5E7EB))
+                    )
                 }
+            }
 
-                Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-                // Category Items List
+            if (categories.isEmpty()) {
+                Text(
+                    text = "No expenses recorded in this period.",
+                    fontSize = 13.sp,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     categories.forEach { category ->
                         Row(
@@ -844,7 +818,7 @@ fun ExpenseOverviewSection(
                                     text = category.name,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = TextPrimary
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
 
@@ -853,7 +827,7 @@ fun ExpenseOverviewSection(
                                     text = category.amount,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
@@ -971,7 +945,6 @@ fun SmartInsightCard(
 @Composable
 fun RecentTransactionsSection(
     transactions: List<TransactionItem>,
-    onTransactionClick: (Transaction) -> Unit = {},
     onSeeAllClick: () -> Unit = {}
 ) {
     Column {
@@ -984,7 +957,7 @@ fun RecentTransactionsSection(
                 text = "Recent Transactions",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onBackground
             )
             Text(
                 text = "See All",
@@ -998,25 +971,29 @@ fun RecentTransactionsSection(
         Spacer(modifier = Modifier.height(12.dp))
 
         Surface(
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(24.dp),
             shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 if (transactions.isEmpty()) {
-                    Text(
-                        text = "No transactions found",
-                        fontSize = 14.sp,
-                        color = TextSecondary,
-                        modifier = Modifier.padding(vertical = 12.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No transactions recorded for this period.\nTap (+) to add a transaction!",
+                            fontSize = 14.sp,
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 } else {
                     transactions.forEachIndexed { index, item ->
-                        TransactionRow(
-                            item = item,
-                            onClick = { onTransactionClick(item.rawTransaction) }
-                        )
+                        TransactionRow(item = item)
                         if (index < transactions.size - 1) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(vertical = 10.dp),
@@ -1032,14 +1009,9 @@ fun RecentTransactionsSection(
 }
 
 @Composable
-fun TransactionRow(
-    item: TransactionItem,
-    onClick: () -> Unit = {}
-) {
+fun TransactionRow(item: TransactionItem) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -1064,7 +1036,7 @@ fun TransactionRow(
                 text = item.title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -1078,7 +1050,15 @@ fun TransactionRow(
             text = item.amount,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            color = if (item.isIncome) GreenIncome else TextPrimary
+            color = if (item.isIncome) GreenIncome else MaterialTheme.colorScheme.onSurface
         )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun ExpenseTrackerScreenPreview() {
+    MaterialTheme {
+        ExpenseTrackerScreen()
     }
 }

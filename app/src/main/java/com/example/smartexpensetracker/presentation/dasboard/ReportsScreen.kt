@@ -24,11 +24,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.History
@@ -38,7 +36,6 @@ import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Schedule
@@ -46,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -69,6 +67,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.smartexpensetracker.core.common.formatCompactCurrency
@@ -103,6 +102,8 @@ val PurpleBarLight = Color(0xFFDAD5FA)
 
 @Composable
 fun ReportsScreen(
+    uiState: TransactionUiState = TransactionUiState(),
+    selectedCurrency: String = "USD ($)",
     onNavigateTab: (String) -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -138,7 +139,7 @@ fun ReportsScreen(
             RecentReportRow(
                 "Food & Drink",
                 "120 transactions • 35% of total",
-                "$192.50",
+                formatCompactCurrency(192.50, selectedCurrency),
                 Icons.Default.Restaurant,
                 Color(0xFF5D46E8),
                 Color(0xFFECE9FC)
@@ -146,7 +147,7 @@ fun ReportsScreen(
             RecentReportRow(
                 "Transportation",
                 "18 transactions • 25% of total",
-                "$137.50",
+                formatCompactCurrency(137.50, selectedCurrency),
                 Icons.Default.DirectionsBus,
                 Color(0xFF3E8BF7),
                 Color(0xFFE5F0FE)
@@ -154,7 +155,7 @@ fun ReportsScreen(
             RecentReportRow(
                 "Shopping",
                 "12 transactions • 20% of total",
-                "$110.00",
+                formatCompactCurrency(110.00, selectedCurrency),
                 Icons.Default.ShoppingBag,
                 Color(0xFFE54D5E),
                 Color(0xFFFCEEEF)
@@ -163,7 +164,7 @@ fun ReportsScreen(
     }
 
     Scaffold(
-        containerColor = BgLight
+        containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -195,12 +196,18 @@ fun ReportsScreen(
                         onSelect = { selectedTab = it }
                     )
                 }
-                item { ReportsIncomeExpenseRow() }
+                item {
+                    ReportsIncomeExpenseRow(
+                        income = uiState.totalIncome,
+                        expense = uiState.totalExpense,
+                        selectedCurrency = selectedCurrency
+                    )
+                }
                 item { SpendingOverviewCard(points = monthlyData) }
                 item { ExpenseByCategoryCard(categories = categories) }
                 item {
                     ReportSmartInsightCard(
-                        message = "Food & Drink is your largest expense category at 35% ($192.50). Setting a category budget could save you up to $70 this month!"
+                        message = "Food & Drink is your largest expense category. Setting a category budget could save you up to $70 this month!"
                     )
                 }
                 item { RecentReportsCard(reports = recentReports) }
@@ -237,7 +244,7 @@ fun ReportsHeader() {
                     text = "Reports",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = "Track your spending habits",
@@ -248,7 +255,7 @@ fun ReportsHeader() {
         }
 
         Surface(
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(20.dp),
             shadowElevation = 1.dp,
             modifier = Modifier.clickable { }
@@ -260,7 +267,7 @@ fun ReportsHeader() {
                 Icon(
                     imageVector = Icons.Outlined.CalendarToday,
                     contentDescription = null,
-                    tint = TextPrimary,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -268,13 +275,13 @@ fun ReportsHeader() {
                     text = "This Month",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = TextPrimary,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -289,7 +296,7 @@ fun FilterChipsRow(
     onSelect: (Int) -> Unit
 ) {
     Surface(
-        color = Color.White.copy(alpha = 0.85f),
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -303,7 +310,7 @@ fun FilterChipsRow(
             tabs.forEachIndexed { index, (label, icon) ->
                 val isSelected = selectedIndex == index
                 val bgColor = if (isSelected) PurplePrimary else Color.Transparent
-                val contentColor = if (isSelected) Color.White else TextPrimary
+                val contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
 
                 Row(
                     modifier = Modifier
@@ -323,7 +330,7 @@ fun FilterChipsRow(
                     Text(
                         text = label,
                         fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         color = contentColor
                     )
                 }
@@ -333,7 +340,11 @@ fun FilterChipsRow(
 }
 
 @Composable
-fun ReportsIncomeExpenseRow() {
+fun ReportsIncomeExpenseRow(
+    income: Double = 1800.0,
+    expense: Double = 550.0,
+    selectedCurrency: String = "USD ($)"
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -341,7 +352,7 @@ fun ReportsIncomeExpenseRow() {
         SummaryMetricCard(
             modifier = Modifier.weight(1f),
             title = "Total Income",
-            amount = formatCompactCurrency(1800.0),
+            amount = formatCompactCurrency(income, selectedCurrency),
             trend = "↑ +8% vs last month",
             trendColor = GreenIncome,
             icon = Icons.Default.ArrowDownward,
@@ -352,7 +363,7 @@ fun ReportsIncomeExpenseRow() {
         SummaryMetricCard(
             modifier = Modifier.weight(1f),
             title = "Total Expense",
-            amount = formatCompactCurrency(550.0),
+            amount = formatCompactCurrency(expense, selectedCurrency),
             trend = "↑ +12% vs last month",
             trendColor = RedExpense,
             icon = Icons.Default.ArrowUpward,
@@ -423,7 +434,7 @@ fun SpendingOverviewCard(points: List<MonthlySpendingPoint>) {
     val textMeasurer = rememberTextMeasurer()
 
     Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(22.dp),
         shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
@@ -446,7 +457,7 @@ fun SpendingOverviewCard(points: List<MonthlySpendingPoint>) {
                         text = "Spending Overview",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -606,7 +617,7 @@ private fun LegendDot(color: Color, label: String) {
 @Composable
 fun ExpenseByCategoryCard(categories: List<ReportCategoryItem>) {
     Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(22.dp),
         shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
@@ -629,7 +640,7 @@ fun ExpenseByCategoryCard(categories: List<ReportCategoryItem>) {
                         text = "Expense by Category",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -673,7 +684,7 @@ fun ExpenseByCategoryCard(categories: List<ReportCategoryItem>) {
                             text = "$550",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "Total",
@@ -704,7 +715,7 @@ fun ExpenseByCategoryCard(categories: List<ReportCategoryItem>) {
                             Text(
                                 text = cat.name,
                                 fontSize = 12.sp,
-                                color = TextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 modifier = Modifier.weight(1f)
                             )
@@ -712,7 +723,7 @@ fun ExpenseByCategoryCard(categories: List<ReportCategoryItem>) {
                                 text = "${cat.percentage}%",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -823,7 +834,7 @@ fun ReportSmartInsightCard(
 @Composable
 fun RecentReportsCard(reports: List<RecentReportRow>) {
     Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(22.dp),
         shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
@@ -846,7 +857,7 @@ fun RecentReportsCard(reports: List<RecentReportRow>) {
                         text = "Category Report Summary",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -889,7 +900,7 @@ fun RecentReportsCard(reports: List<RecentReportRow>) {
                             text = item.title,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = item.subtitle,
@@ -902,7 +913,7 @@ fun RecentReportsCard(reports: List<RecentReportRow>) {
                         text = item.amount,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -915,5 +926,13 @@ fun RecentReportsCard(reports: List<RecentReportRow>) {
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun ReportsScreenPreview() {
+    MaterialTheme {
+        ReportsScreen()
     }
 }
