@@ -74,4 +74,34 @@
     <string name="budget_tip_no_budget">Tap \'+ Set Category\' to set budgets for your expense categories.</string>
     <string name="budget_tip_on_track">Keep going! You have %1$s left this month.</string>
     <string name="budget_tip_exceeded">You have exceeded your monthly budget by %1$s.</string>
+
+    <!-- Feedback & Support -->
+    <string name="feedback_support">Feedback &amp; Support</string>
+    <string name="feedback_subtitle">Send feedback or report an issue</string>
+    <string name="feedback_dialog_title">Send Feedback</string>
+    <string name="feedback_dialog_desc">Please let us know how we can improve or if you encountered any issue.</string>
+    <string name="feedback_input_label">Your Message</string>
+    <string name="feedback_input_placeholder">Type your feedback here…</string>
+    <string name="submit">Submit</string>
+    <string name="feedback_submitted_success">Thank you for your feedback!</string>
+
+    <!-- Contact Us -->
+    <string name="contact_us">Contact Us</string>
+    <string name="contact_subtitle">Email, Phone &amp; Telegram support</string>
+    <string name="contact_dialog_title">Contact Support</string>
+    <string name="contact_email">Email: support@smartexpensetracker.com</string>
+    <string name="contact_phone">Phone: +855 12 345 678</string>
+    <string name="contact_telegram">Telegram: @SmartExpenseSupport</string>
+
+    <!-- About App -->
+    <string name="about_app">About App</string>
+    <string name="about_subtitle">Version 1.0.0 • SmartExpenseTracker</string>
+    <string name="about_dialog_title">About SmartExpenseTracker</string>
+    <string name="about_dialog_desc">SmartExpenseTracker helps you track income, expenses, set budgets, and manage your finances with ease in USD and KHR.</string>
+
+    <!-- Backup & Restore -->
+    <string name="data_backup">Backup &amp; Restore</string>
+    <string name="data_backup_subtitle">Export or import local database</string>
+    <string name="data_backup_dialog_title">Backup &amp; Restore</string>
+    <string name="data_backup_dialog_desc">Your transactions and budgets are securely stored on your device database.</string>
 </resources>

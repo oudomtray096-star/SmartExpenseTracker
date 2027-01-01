@@ -606,10 +606,16 @@ fun BudgetScreen(
 
                     Spacer(modifier = Modifier.width(14.dp))
 
-                    val tipTitle = if (displayLimit == 0.0) stringResource(R.string.no_budget_set_yet) else if (displayRemaining >= 0) stringResource(R.string.budget_on_track) else stringResource(R.string.budget_alert)
-                    val tipMessage = if (displayLimit == 0.0) stringResource(R.string.budget_tip_no_budget)
-                    else if (displayRemaining >= 0) stringResource(R.string.budget_tip_on_track, formatCompactCurrency(displayRemaining, selectedCurrency))
-                    else stringResource(R.string.budget_tip_exceeded, formatCompactCurrency(-displayRemaining, selectedCurrency))
+                    val tipTitle = when {
+                        displayLimit == 0.0 -> stringResource(R.string.no_budget_set_yet)
+                        displayRemaining >= 0 -> stringResource(R.string.budget_on_track)
+                        else -> stringResource(R.string.budget_alert)
+                    }
+                    val tipMessage = when {
+                        displayLimit == 0.0 -> stringResource(R.string.budget_tip_no_budget)
+                        displayRemaining >= 0 -> stringResource(R.string.budget_tip_on_track, formatCompactCurrency(displayRemaining, selectedCurrency))
+                        else -> stringResource(R.string.budget_tip_exceeded, formatCompactCurrency(-displayRemaining, selectedCurrency))
+                    }
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(

@@ -63,6 +63,7 @@ fun SettingsScreen(
     var showCurrencyDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
 
     val languages = listOf(
         Pair("English", "en"),
@@ -329,11 +330,12 @@ fun SettingsScreen(
                     HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFF0F0F5))
 
                     SettingsRow(
-                        icon = Icons.Default.Security,
-                        iconBg = Color(0xFFECFDF5),
-                        iconColor = Color(0xFF10B981),
-                        title = stringResource(R.string.security_and_passcode),
-                        subtitle = stringResource(R.string.security_subtitle)
+                        icon = Icons.Default.Info,
+                        iconBg = Color(0xFFF3EFFF),
+                        iconColor = primaryPurple,
+                        title = stringResource(R.string.about_app),
+                        subtitle = stringResource(R.string.about_subtitle),
+                        onClick = { showAboutDialog = true }
                     )
                 }
             }
@@ -434,6 +436,7 @@ fun SettingsScreen(
                                         selectedLanguageCode = code
                                         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
                                         showLanguageDialog = false
+                                        (context as? android.app.Activity)?.recreate()
                                     }
                                     .padding(vertical = 10.dp, horizontal = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -444,6 +447,7 @@ fun SettingsScreen(
                                         selectedLanguageCode = code
                                         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
                                         showLanguageDialog = false
+                                        (context as? android.app.Activity)?.recreate()
                                     },
                                     colors = RadioButtonDefaults.colors(selectedColor = primaryPurple)
                                 )
@@ -538,6 +542,24 @@ fun SettingsScreen(
                 dismissButton = {
                     TextButton(onClick = { showExportDialog = false }) {
                         Text(stringResource(R.string.cancel), color = Color.Gray)
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(24.dp)
+            )
+        }
+
+        // 5. About App Dialog
+        if (showAboutDialog) {
+            AlertDialog(
+                onDismissRequest = { showAboutDialog = false },
+                title = { Text(stringResource(R.string.about_dialog_title), fontWeight = FontWeight.Bold) },
+                text = {
+                    Text(stringResource(R.string.about_dialog_desc), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                },
+                confirmButton = {
+                    TextButton(onClick = { showAboutDialog = false }) {
+                        Text(stringResource(R.string.close), color = primaryPurple)
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.surface,
