@@ -87,6 +87,23 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun updateProfile(userId: Int, name: String, email: String): Result<User> {
+        return try {
+            val userEntity = userDao.getUserById(userId)
+                ?: return Result.failure(Exception("User not found"))
+            val updatedEntity = userEntity.copy(
+                name = name.trim(),
+                email = email.trim()
+            )
+            userDao.updateUser(updatedEntity)
+            val updatedUser = updatedEntity.toDomain()
+            _currentUser.value = updatedUser
+            Result.success(updatedUser)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override fun getLoggedInUser(): Flow<User?> = _currentUser.asStateFlow()
 
     override suspend fun signOut() {

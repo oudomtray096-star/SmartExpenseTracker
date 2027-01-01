@@ -1,7 +1,6 @@
 package com.example.smartexpensetracker.presentation.settings
 
 import android.Manifest
-import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -36,12 +35,17 @@ import androidx.core.os.LocaleListCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.smartexpensetracker.R
 import com.example.smartexpensetracker.core.common.BudgetNotificationHelper
+import com.example.smartexpensetracker.domain.usecase.ExportType
 import com.example.smartexpensetracker.presentation.auth.AuthUiState
 import com.example.smartexpensetracker.presentation.auth.AuthViewModel
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
     authViewModel: AuthViewModel = hiltViewModel(),
+    settingsViewModel: SettingsViewModel = hiltViewModel(),
     isDarkMode: Boolean = false,
     onDarkModeChanged: (Boolean) -> Unit = {},
     selectedCurrency: String = "USD ($)",
@@ -51,6 +55,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val authUiState by authViewModel.uiState.collectAsState()
+    val settingsUiState by settingsViewModel.uiState.collectAsState()
     val user = (authUiState as? AuthUiState.Success)?.user
 
     var editName by remember(user) { mutableStateOf(user?.name ?: "Odom") }
@@ -88,6 +93,7 @@ fun SettingsScreen(
     val notifDeniedMsg = stringResource(R.string.notification_permission_denied)
     val exportSuccessMsg = stringResource(R.string.expenses_exported_success)
     val exportFailedPrefix = stringResource(R.string.failed_to_save_file)
+    val noTxMsg = stringResource(R.string.no_transactions_for_period)
 
     var notificationsEnabled by remember {
         mutableStateOf(
@@ -105,24 +111,42 @@ fun SettingsScreen(
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
 
-    // System Document Picker Launcher for saving export file
+    // System Document Picker Launcher for saving PDF export file
     val fileSaveLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv")
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
     ) { uri: Uri? ->
-        if (uri != null) {
+        val pending = settingsUiState.pendingExport
+        if (uri != null && pending != null) {
             try {
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    val csvHeader = "Transaction ID,Date,Type,Amount (USD),Category,Description\n"
-                    val sampleData = "1,2026-12-04,EXPENSE,5.50,Food & Drink,Lunch at Restaurant\n" +
-                            "2,2026-12-04,EXPENSE,1.25,Transportation,Bus Ticket\n" +
-                            "3,2026-12-03,INCOME,200.00,Salary,Freelance Payment\n"
-                    outputStream.write((csvHeader + sampleData).toByteArray())
-                }
-                Toast.makeText(context, exportSuccessMsg, Toast.LENGTH_LONG).show()
+                val outputStream = context.contentResolver.openOutputStream(uri)
+                settingsViewModel.exportPdf(
+                    outputStream = outputStream,
+                    startDate = pending.startDate,
+                    endDate = pending.endDate,
+                    periodLabel = pending.periodLabel
+                )
             } catch (e: Exception) {
                 Toast.makeText(context, "$exportFailedPrefix${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
+        settingsViewModel.clearPendingExport()
+    }
+
+    LaunchedEffect(settingsUiState.pendingExport) {
+        val pending = settingsUiState.pendingExport ?: return@LaunchedEffect
+        fileSaveLauncher.launch(pending.fileName)
+    }
+
+    LaunchedEffect(settingsUiState.userMessage) {
+        val messageKey = settingsUiState.userMessage ?: return@LaunchedEffect
+        val toastText = when {
+            messageKey == "NO_TRANSACTIONS" -> noTxMsg
+            messageKey == "EXPORT_SUCCESS" -> exportSuccessMsg
+            messageKey.startsWith("EXPORT_FAILED: ") -> "$exportFailedPrefix${messageKey.removePrefix("EXPORT_FAILED: ")}"
+            else -> messageKey
+        }
+        Toast.makeText(context, toastText, Toast.LENGTH_LONG).show()
+        settingsViewModel.clearUserMessage()
     }
 
     Surface(
@@ -323,7 +347,7 @@ fun SettingsScreen(
                         iconBg = Color(0xFFFFF7ED),
                         iconColor = Color(0xFFF97316),
                         title = stringResource(R.string.export_expenses),
-                        subtitle = stringResource(R.string.csv_report_subtitle),
+                        subtitle = stringResource(R.string.pdf_report_subtitle),
                         onClick = { showExportDialog = true }
                     )
                     HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFF0F0F5))
@@ -396,7 +420,12 @@ fun SettingsScreen(
                 },
                 confirmButton = {
                     Button(
-                        onClick = { showEditProfileDialog = false },
+                        onClick = {
+                            if (editName.isNotBlank() && editEmail.isNotBlank()) {
+                                authViewModel.updateProfile(editName, editEmail)
+                            }
+                            showEditProfileDialog = false
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = primaryPurple)
                     ) {
                         Text(stringResource(R.string.save))
@@ -516,35 +545,203 @@ fun SettingsScreen(
             )
         }
 
-        // 4. Export Expenses File Saver Dialog
+        // 4. Export Expenses PDF Selector Dialog
         if (showExportDialog) {
-            AlertDialog(
-                onDismissRequest = { showExportDialog = false },
-                title = { Text(stringResource(R.string.export_expense_report), fontWeight = FontWeight.Bold) },
-                text = {
-                    Text(stringResource(R.string.export_expense_desc))
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            showExportDialog = false
-                            fileSaveLauncher.launch("smart_expense_report_2026.csv")
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = primaryPurple)
-                    ) {
-                        Text(stringResource(R.string.choose_save_location))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showExportDialog = false }) {
-                        Text(stringResource(R.string.cancel), color = Color.Gray)
-                    }
-                },
-                containerColor = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(24.dp)
+            ExportExpensesDialog(
+                onDismiss = { showExportDialog = false },
+                onExportClicked = { exportType, year, month, dayOfMonth ->
+                    showExportDialog = false
+                    settingsViewModel.prepareExport(exportType, year, month, dayOfMonth)
+                }
             )
         }
     }
+}
+
+@Composable
+private fun ExportExpensesDialog(
+    onDismiss: () -> Unit,
+    onExportClicked: (ExportType, Int, Int, Int) -> Unit
+) {
+    var exportType by remember { mutableStateOf(ExportType.DAILY) }
+
+    val calendar = remember { Calendar.getInstance() }
+    var selectedYear by remember { mutableStateOf(calendar.get(Calendar.YEAR)) }
+    var selectedMonth by remember { mutableStateOf(calendar.get(Calendar.MONTH)) }
+    var selectedDay by remember { mutableStateOf(calendar.get(Calendar.DAY_OF_MONTH)) }
+
+    val context = LocalContext.current
+    val primaryPurple = Color(0xFF7047EB)
+
+    val monthNames = remember {
+        listOf(
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.export_expense_report), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(
+                    text = stringResource(R.string.export_expense_desc),
+                    fontSize = 13.sp,
+                    color = Color(0xFF6B7280)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = exportType == ExportType.DAILY,
+                        onClick = { exportType = ExportType.DAILY },
+                        label = { Text(stringResource(R.string.export_type_daily)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = primaryPurple,
+                            selectedLabelColor = Color.White
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = exportType == ExportType.MONTHLY,
+                        onClick = { exportType = ExportType.MONTHLY },
+                        label = { Text(stringResource(R.string.export_type_monthly)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = primaryPurple,
+                            selectedLabelColor = Color.White
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (exportType == ExportType.DAILY) {
+                    val dateFormatted = remember(selectedYear, selectedMonth, selectedDay) {
+                        val cal = Calendar.getInstance().apply {
+                            set(Calendar.YEAR, selectedYear)
+                            set(Calendar.MONTH, selectedMonth)
+                            set(Calendar.DAY_OF_MONTH, selectedDay)
+                        }
+                        SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(cal.time)
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            android.app.DatePickerDialog(
+                                context,
+                                { _, year, month, dayOfMonth ->
+                                    selectedYear = year
+                                    selectedMonth = month
+                                    selectedDay = dayOfMonth
+                                },
+                                selectedYear,
+                                selectedMonth,
+                                selectedDay
+                            ).show()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = "Date",
+                            tint = primaryPurple
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "${stringResource(R.string.select_date)}: $dateFormatted",
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        var monthExpanded by remember { mutableStateOf(false) }
+                        var yearExpanded by remember { mutableStateOf(false) }
+                        val currentYr = remember { Calendar.getInstance().get(Calendar.YEAR) }
+                        val years = remember(currentYr) { (currentYr - 5..currentYr + 2).toList() }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                OutlinedButton(
+                                    onClick = { monthExpanded = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text(
+                                        text = monthNames.getOrElse(selectedMonth) { "Month" },
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = monthExpanded,
+                                    onDismissRequest = { monthExpanded = false }
+                                ) {
+                                    monthNames.forEachIndexed { idx, name ->
+                                        DropdownMenuItem(
+                                            text = { Text(name) },
+                                            onClick = {
+                                                selectedMonth = idx
+                                                monthExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Box(modifier = Modifier.weight(1f)) {
+                                OutlinedButton(
+                                    onClick = { yearExpanded = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text(
+                                        text = selectedYear.toString(),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = yearExpanded,
+                                    onDismissRequest = { yearExpanded = false }
+                                ) {
+                                    years.forEach { yr ->
+                                        DropdownMenuItem(
+                                            text = { Text(yr.toString()) },
+                                            onClick = {
+                                                selectedYear = yr
+                                                yearExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onExportClicked(exportType, selectedYear, selectedMonth, selectedDay)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = primaryPurple)
+            ) {
+                Text(stringResource(R.string.export_pdf))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel), color = Color.Gray)
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp)
+    )
 }
 
 @Composable
