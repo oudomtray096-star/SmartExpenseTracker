@@ -62,7 +62,7 @@
     <string name="all_categories_have_budgets">គ្រប់ប្រភេទចំណាយទាំងអស់មានថវិករួចហើយ។ សូមកែប្រែថវិកាដែលមានស្រាប់។</string>
     <string name="monthly_limit_label">ដែនកំណត់ប្រចាំខែ (%s)</string>
     <string name="budget_placeholder">ឧ. 300.00</string>
-    <string name="update_budget">កែប្រែថវិកា</string>
+    <string name="update_budget">រក្សាទុកថវិកា</string>
     <string name="save_budget">រក្សាទុកថវិកា</string>
     <string name="error_select_expense_category">សូមជ្រើសរើសប្រភេទចំណាយ។</string>
 
@@ -81,4 +81,34 @@
     <string name="budget_tip_no_budget">ចុច \'+ កំណត់ប្រភេទ\' ដើម្បីកំណត់ថវិកាសម្រាប់ប្រភេទចំណាយរបស់អ្នក។</string>
     <string name="budget_tip_on_track">បន្តដំណើរទៅមុខទៀត! អ្នកនៅសល់ %1$s ខែនេះ។</string>
     <string name="budget_tip_exceeded">អ្នកបានលើសថវិកាប្រចាំខែចំនួន %1$s ហើយ។</string>
+
+    <!-- Feedback & Support -->
+    <string name="feedback_support">មតិកែលម្អ និងជំនួយ</string>
+    <string name="feedback_subtitle">ផ្ញើមតិកែលម្អ ឬរាយការណ៍បញ្ហា</string>
+    <string name="feedback_dialog_title">ផ្ញើមតិកែលម្អ</string>
+    <string name="feedback_dialog_desc">សូមប្រាប់យើងពីរបៀបที่เราអាចកែលម្អ ឬប្រសិនបើអ្នកជួបប្រទះបញ្ហាណាមួយ។</string>
+    <string name="feedback_input_label">សាររបស់អ្នក</string>
+    <string name="feedback_input_placeholder">វាយបញ្ចូលមតិកែលម្អរបស់អ្នកនៅទីនេះ…</string>
+    <string name="submit">ដាក់ស្នើ</string>
+    <string name="feedback_submitted_success">សូមអរគុណចំពោះមតិកែលម្អរបស់អ្នក!</string>
+
+    <!-- Contact Us -->
+    <string name="contact_us">ទាក់ទងមកយើង</string>
+    <string name="contact_subtitle">អ៊ីមែល ទូរស័ព្ទ និង Telegram</string>
+    <string name="contact_dialog_title">ទំនាក់ទំនងជំនួយ</string>
+    <string name="contact_email">អ៊ីមែល៖ support@smartexpensetracker.com</string>
+    <string name="contact_phone">ទូរស័ព្ទ៖ +855 12 345 678</string>
+    <string name="contact_telegram">តេឡេក្រាម៖ @SmartExpenseSupport</string>
+
+    <!-- About App -->
+    <string name="about_app">អំពីកម្មវិធី</string>
+    <string name="about_subtitle">កំណែ 1.0.0 • SmartExpenseTracker</string>
+    <string name="about_dialog_title">អំពី SmartExpenseTracker</string>
+    <string name="about_dialog_desc">SmartExpenseTracker ជួយអ្នកតាមដានចំណូល ចំណាយ កំណត់ថវិកា និងគ្រប់គ្រងហិរញ្ញវត្ថុរបស់អ្នកយ៉ាងងាយស្រួល។</string>
+
+    <!-- Backup & Restore -->
+    <string name="data_backup">បម្រុងទុក និងស្តារទិន្នន័យ</string>
+    <string name="data_backup_subtitle">បញ្ចេញ ឬនាំចូលទិន្នន័យមូលដ្ឋាន</string>
+    <string name="data_backup_dialog_title">បម្រុងទុក និងស្តារទិន្នន័យ</string>
+    <string name="data_backup_dialog_desc">ប្រតិបត្តិការ និងថវិការបស់អ្នកត្រូវបានរក្សាទុកយ៉ាងមានសុវត្ថិភាពនៅលើមូលដ្ឋានទិន្នន័យឧបករណ៍របស់អ្នក។</string>
 </resources>
