@@ -5,12 +5,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -27,14 +25,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.smartexpensetracker.R
 import com.example.smartexpensetracker.core.common.formatCompactCurrency
-import com.example.smartexpensetracker.domain.model.Category
 
 @Composable
 fun BudgetScreen(
@@ -175,7 +173,7 @@ fun BudgetScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Monthly Budget",
+                            text = "Monthly Budget (By Category)",
                             fontSize = 13.sp,
                             color = Color.White.copy(alpha = 0.8f),
                             fontWeight = FontWeight.Medium
@@ -190,29 +188,12 @@ fun BudgetScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         if (displayLimit == 0.0) {
-                            // "Set Budget" Button when current budget is $0
-                            Button(
-                                onClick = { viewModel.openAddBudgetDialog(null) },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                                shape = RoundedCornerShape(20.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = "Set Budget",
-                                        tint = primaryPurple,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Set Budget",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = primaryPurple
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "Total from your category budgets",
+                                fontSize = 12.sp,
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontWeight = FontWeight.Medium
+                            )
                         } else {
                             // Remaining Pill Badge
                             Surface(
@@ -296,28 +277,30 @@ fun BudgetScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = primaryPurple.copy(alpha = 0.1f),
-                        modifier = Modifier.clickable { viewModel.openAddBudgetDialog(null) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    if (uiState.unbudgetedCategories.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = primaryPurple.copy(alpha = 0.1f),
+                            modifier = Modifier.clickable { viewModel.openAddBudgetDialog(null) }
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "Set Budget",
-                                tint = primaryPurple,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Set Budget",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = primaryPurple
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Set Category Budget",
+                                    tint = primaryPurple,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Set Category",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = primaryPurple
+                                )
+                            }
                         }
                     }
 
@@ -367,11 +350,84 @@ fun BudgetScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Tap '+ Set Budget' to create your first category budget!",
+                                text = "Tap 'Set' next to any category below to add your first budget!",
                                 fontSize = 12.sp,
                                 color = Color.Gray,
                                 textAlign = TextAlign.Center
                             )
+                        }
+                    }
+                }
+                if (uiState.unbudgetedCategories.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 1.dp
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            uiState.unbudgetedCategories.forEachIndexed { idx, category ->
+                                val color = try {
+                                    Color(android.graphics.Color.parseColor(category.color ?: "#7047EB"))
+                                } catch (e: Exception) {
+                                    primaryPurple
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.openAddBudgetDialog(
+                                                editingBudget = null,
+                                                preselectedCategoryId = category.categoryId
+                                            )
+                                        }
+                                        .padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(color.copy(alpha = 0.14f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = getCategoryIcon(category.categoryName),
+                                            contentDescription = category.categoryName,
+                                            tint = color,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(
+                                        text = category.categoryName,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = primaryPurple.copy(alpha = 0.1f)
+                                    ) {
+                                        Text(
+                                            text = "Set",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = primaryPurple,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                                if (idx < uiState.unbudgetedCategories.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(vertical = 4.dp),
+                                        thickness = 0.5.dp,
+                                        color = Color(0xFFF0F0F5)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -401,15 +457,86 @@ fun BudgetScreen(
                             )
 
                             BudgetItemRow(item = categoryData) {
-                                onManageBudgetClick()
+                                viewModel.openAddBudgetDialog(item)
                             }
 
-                            if (index < uiState.budgetItems.size - 1) {
+                            if (index < uiState.budgetItems.size - 1 || uiState.unbudgetedCategories.isNotEmpty()) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(vertical = 12.dp),
                                     thickness = 0.5.dp,
                                     color = Color(0xFFF0F0F5)
                                 )
+                            }
+                        }
+
+                        if (uiState.unbudgetedCategories.isNotEmpty()) {
+                            Text(
+                                text = "Categories Without Budget",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.Gray,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                            uiState.unbudgetedCategories.forEachIndexed { idx, category ->
+                                val color = try {
+                                    Color(android.graphics.Color.parseColor(category.color ?: "#7047EB"))
+                                } catch (e: Exception) {
+                                    primaryPurple
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.openAddBudgetDialog(
+                                                editingBudget = null,
+                                                preselectedCategoryId = category.categoryId
+                                            )
+                                        }
+                                        .padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(color.copy(alpha = 0.14f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = getCategoryIcon(category.categoryName),
+                                            contentDescription = category.categoryName,
+                                            tint = color,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(
+                                        text = category.categoryName,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = primaryPurple.copy(alpha = 0.1f)
+                                    ) {
+                                        Text(
+                                            text = "Set",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = primaryPurple,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                                if (idx < uiState.unbudgetedCategories.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(vertical = 4.dp),
+                                        thickness = 0.5.dp,
+                                        color = Color(0xFFF0F0F5)
+                                    )
+                                }
                             }
                         }
                     }
@@ -425,7 +552,7 @@ fun BudgetScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "💡 Budget Tips",
+                    text = stringResource(R.string.budget_tips),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
@@ -435,7 +562,7 @@ fun BudgetScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "See All",
+                        text = stringResource(R.string.see_all),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primaryPurple
@@ -479,18 +606,21 @@ fun BudgetScreen(
 
                     Spacer(modifier = Modifier.width(14.dp))
 
+                    val tipTitle = if (displayLimit == 0.0) stringResource(R.string.no_budget_set_yet) else if (displayRemaining >= 0) stringResource(R.string.budget_on_track) else stringResource(R.string.budget_alert)
+                    val tipMessage = if (displayLimit == 0.0) stringResource(R.string.budget_tip_no_budget)
+                    else if (displayRemaining >= 0) stringResource(R.string.budget_tip_on_track, formatCompactCurrency(displayRemaining, selectedCurrency))
+                    else stringResource(R.string.budget_tip_exceeded, formatCompactCurrency(-displayRemaining, selectedCurrency))
+
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (displayLimit == 0.0) "No Budget Set Yet" else if (displayRemaining >= 0) "You're on track!" else "Budget Alert!",
+                            text = tipTitle,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF1F1D2B)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = if (displayLimit == 0.0) "Tap '+ Set Budget' to define your monthly spending goals."
-                            else if (displayRemaining >= 0) "Keep going! You have ${formatCompactCurrency(displayRemaining, selectedCurrency)} left this month."
-                            else "You have exceeded your monthly budget by ${formatCompactCurrency(-displayRemaining, selectedCurrency)}.",
+                            text = tipMessage,
                             fontSize = 12.sp,
                             color = Color(0xFF6B7280)
                         )
@@ -508,15 +638,20 @@ fun BudgetScreen(
             Spacer(modifier = Modifier.height(32.dp))
         }
 
-        // Manage/Add Budget Dialog
+        // Add / Edit Category Budget Dialog
         if (uiState.isAddBudgetDialogOpen) {
-            ManageBudgetDialog(
+            AddBudgetDialog(
                 categories = uiState.categories,
+                budgetedCategoryIds = uiState.budgetedCategoryIds,
                 editingBudget = uiState.selectedBudgetForEdit,
+                preselectedCategoryId = uiState.preselectedCategoryId,
+                selectedCurrency = selectedCurrency,
+                errorMessage = uiState.errorMessage,
                 onDismiss = { viewModel.closeAddBudgetDialog() },
-                onSave = { categoryId, limitDollars ->
-                    if (uiState.selectedBudgetForEdit != null) {
-                        viewModel.updateBudget(uiState.selectedBudgetForEdit!!.budgetId, categoryId, limitDollars)
+                onConfirm = { categoryId, limitDollars ->
+                    val editing = uiState.selectedBudgetForEdit
+                    if (editing != null) {
+                        viewModel.updateBudget(editing.budgetId, editing.categoryId, limitDollars)
                     } else {
                         viewModel.addBudget(categoryId, limitDollars)
                     }
@@ -524,94 +659,6 @@ fun BudgetScreen(
             )
         }
     }
-}
-
-@Composable
-private fun ManageBudgetDialog(
-    categories: List<Category>,
-    editingBudget: BudgetItemUi?,
-    onDismiss: () -> Unit,
-    onSave: (categoryId: Int, limitDollars: Double) -> Unit
-) {
-    var selectedCategoryId by remember { mutableIntStateOf(editingBudget?.categoryId ?: categories.firstOrNull()?.categoryId ?: 1) }
-    var limitText by remember { mutableStateOf(editingBudget?.limitDollars?.toString() ?: "") }
-    val primaryPurple = Color(0xFF7047EB)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (editingBudget != null) "Edit Category Budget" else "Set Category Budget",
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(
-                    text = "Category",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Gray
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    categories.forEach { category ->
-                        val isSelected = selectedCategoryId == category.categoryId
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isSelected) primaryPurple else Color(0xFFF3F4F6),
-                            modifier = Modifier.clickable { selectedCategoryId = category.categoryId }
-                        ) {
-                            Text(
-                                text = category.categoryName,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else Color(0xFF4B5563),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = limitText,
-                    onValueChange = { limitText = it },
-                    label = { Text("Monthly Limit ($)") },
-                    placeholder = { Text("e.g. 300.00") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val limit = limitText.toDoubleOrNull() ?: 0.0
-                    if (limit > 0) {
-                        onSave(selectedCategoryId, limit)
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = primaryPurple)
-            ) {
-                Text("Save Budget")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = Color.Gray)
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(24.dp)
-    )
 }
 
 private fun getCategoryIcon(categoryName: String): ImageVector {

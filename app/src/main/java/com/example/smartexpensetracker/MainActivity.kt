@@ -1,8 +1,12 @@
 package com.example.smartexpensetracker
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -21,10 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.smartexpensetracker.core.common.BudgetNotificationHelper
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -44,7 +50,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.serialization.Serializable
 
 import com.example.smartexpensetracker.presentation.dasboard.ExpenseTrackerScreen as ExpenseTrackerUI
-import com.example.smartexpensetracker.presentation.dasboard.ReportsScreen as ReportsUI
+import com.example.smartexpensetracker.presentation.reports.ReportsScreen as ReportsUI
 
 @Serializable
 data object SignInDestination
@@ -103,14 +109,48 @@ fun SmartExpenseNavigation(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
+    val context = LocalContext.current
     val transactionViewModel: TransactionViewModel = hiltViewModel()
     val transactionUiState by transactionViewModel.uiState.collectAsState()
     var showAddSheet by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            BudgetNotificationHelper.evaluateAndSendNotifications(
+                context,
+                transactionUiState.budgetWarnings
+            )
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        BudgetNotificationHelper.createNotificationChannel(context)
+    }
+
+    LaunchedEffect(transactionUiState.userMessage) {
+        val message = transactionUiState.userMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        transactionViewModel.clearUserMessage()
+    }
 
     val isAuthRoute = currentRoute?.contains("SignInDestination") == true ||
             currentRoute?.contains("SignUpDestination") == true
 
+    LaunchedEffect(isAuthRoute) {
+        if (!isAuthRoute &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            BudgetNotificationHelper.isNotificationsEnabled(context) &&
+            !BudgetNotificationHelper.hasNotificationPermission(context)
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             if (!isAuthRoute) {
                 AppBottomNavigationBar(
@@ -212,7 +252,6 @@ fun SmartExpenseNavigation(
 
             composable<ReportsDestination> {
                 ReportsUI(
-                    uiState = transactionUiState,
                     selectedCurrency = selectedCurrency,
                     onNavigateTab = { route ->
                         when (route.lowercase()) {

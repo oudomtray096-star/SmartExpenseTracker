@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,15 +66,22 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.smartexpensetracker.core.common.AppNotification
+import com.example.smartexpensetracker.core.common.AppNotificationType
+import com.example.smartexpensetracker.core.common.BudgetNotificationHelper
 import com.example.smartexpensetracker.core.common.formatCompactCurrency
+import com.example.smartexpensetracker.core.common.formatExactCurrency
 import com.example.smartexpensetracker.data.local.converter.CategoryType
 import com.example.smartexpensetracker.data.local.converter.TransactionType
 import com.example.smartexpensetracker.domain.model.Category
+import com.example.smartexpensetracker.domain.usecase.BudgetWarningLevel
+import com.example.smartexpensetracker.domain.usecase.CategoryBudgetWarning
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -162,8 +172,18 @@ fun ExpenseTrackerScreen(
     onViewReportsClick: () -> Unit = {},
     onNavigateTab: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val historyVersion by BudgetNotificationHelper.historyVersion.collectAsState()
+    val notificationHistory = remember(historyVersion) {
+        BudgetNotificationHelper.getNotificationHistory(context)
+    }
+    val hasUnreadNotifications = remember(historyVersion) {
+        BudgetNotificationHelper.getUnreadCount(context) > 0
+    }
+
     var selectedPeriod by remember { mutableStateOf("This Month") }
     var showMonthYearPicker by remember { mutableStateOf(false) }
+    var showNotificationsDialog by remember { mutableStateOf(false) }
 
     val filteredTxList = remember(uiState.transactions, selectedPeriod) {
         uiState.transactions.filter { isTimestampInPeriod(it.date, selectedPeriod) }
@@ -181,8 +201,8 @@ fun ExpenseTrackerScreen(
             .sumOf { it.amount } / 100.0
     }
 
-    val totalBalanceAmount = remember(totalIncomeAmount, totalExpenseAmount, uiState.baseOpeningBalance) {
-        uiState.baseOpeningBalance + totalIncomeAmount - totalExpenseAmount
+    val totalBalanceAmount = remember(uiState.totalBalance) {
+        uiState.totalBalance
     }
 
     val categories = remember(filteredTxList, uiState.categories, selectedCurrency) {
@@ -255,7 +275,15 @@ fun ExpenseTrackerScreen(
                 verticalArrangement = Arrangement.spacedBy(20.dp),
                 contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp)
             ) {
-                item { TopAppBarSection() }
+                item {
+                    TopAppBarSection(
+                        hasAlerts = uiState.hasBudgetWarnings || hasUnreadNotifications,
+                        onNotificationsClick = {
+                            BudgetNotificationHelper.markAllRead(context)
+                            showNotificationsDialog = true
+                        }
+                    )
+                }
                 item { GreetingSection(userName = uiState.userName) }
                 item {
                     BalanceCard(
@@ -306,11 +334,28 @@ fun ExpenseTrackerScreen(
                 }
             )
         }
+
+        if (showNotificationsDialog) {
+            BudgetAlertsDialog(
+                warnings = uiState.activeWarnings,
+                history = notificationHistory,
+                selectedCurrency = selectedCurrency,
+                onClearHistory = { BudgetNotificationHelper.clearHistory(context) },
+                onDismiss = { showNotificationsDialog = false },
+                onOpenBudget = {
+                    showNotificationsDialog = false
+                    onNavigateTab("budget")
+                }
+            )
+        }
     }
 }
 
 @Composable
-fun TopAppBarSection() {
+fun TopAppBarSection(
+    hasAlerts: Boolean = false,
+    onNotificationsClick: () -> Unit = {}
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -344,7 +389,7 @@ fun TopAppBarSection() {
         }
 
         Box(contentAlignment = Alignment.TopEnd) {
-            IconButton(onClick = { }) {
+            IconButton(onClick = onNotificationsClick) {
                 Icon(
                     imageVector = Icons.Outlined.Notifications,
                     contentDescription = "Notifications",
@@ -352,15 +397,172 @@ fun TopAppBarSection() {
                     modifier = Modifier.size(26.dp)
                 )
             }
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, end = 10.dp)
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(RedExpense)
-            )
+            if (hasAlerts) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp, end = 10.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(RedExpense)
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun BudgetAlertsDialog(
+    warnings: List<CategoryBudgetWarning>,
+    history: List<AppNotification>,
+    selectedCurrency: String,
+    onClearHistory: () -> Unit,
+    onDismiss: () -> Unit,
+    onOpenBudget: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Notifications",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (history.isNotEmpty()) {
+                    TextButton(onClick = onClearHistory) {
+                        Text(
+                            text = "Clear All",
+                            fontSize = 12.sp,
+                            color = PurplePrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        },
+        text = {
+            if (warnings.isEmpty() && history.isEmpty()) {
+                Text(
+                    text = "No notifications yet. Add a transaction or set a budget to see alerts here.",
+                    fontSize = 14.sp,
+                    color = TextSecondary
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (warnings.isNotEmpty()) {
+                        Text(
+                            text = "Active Budget Alerts",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextSecondary
+                        )
+                        warnings.forEach { warning ->
+                            val isOver = warning.warningLevel == BudgetWarningLevel.OVER_BUDGET_100
+                            val pct = (warning.percentage * 100).toInt()
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isOver) RedBgLight else Color(0xFFFFF7ED),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        text = if (isOver) {
+                                            "Over Budget: ${warning.categoryName}"
+                                        } else {
+                                            "Budget Warning: ${warning.categoryName}"
+                                        },
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isOver) Color(0xFFB91C1C) else Color(0xFFB45309)
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "$pct% used (${formatCompactCurrency(warning.spentDollars, selectedCurrency)} / ${formatCompactCurrency(warning.limitDollars, selectedCurrency)})",
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF374151)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (history.isNotEmpty()) {
+                        Text(
+                            text = "Recent Activity",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextSecondary
+                        )
+                        history.forEach { item ->
+                            val accentColor = when (item.type) {
+                                AppNotificationType.OVER_BUDGET -> RedExpense
+                                AppNotificationType.BUDGET_WARNING -> Color(0xFFD97706)
+                                AppNotificationType.BUDGET_SAVED -> PurplePrimary
+                                AppNotificationType.TRANSACTION -> GreenIncome
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = item.title,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = accentColor,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = formatDate(item.timestamp),
+                                            fontSize = 10.sp,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = item.message,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onOpenBudget,
+                colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("View Budgets", color = Color.White)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = TextSecondary)
+            }
+        }
+    )
 }
 
 @Composable
@@ -491,14 +693,14 @@ fun BalanceCard(
             ) {
                 Column {
                     Text(
-                        text = if (isBalanceVisible) formatCompactCurrency(balance, selectedCurrency) else "••••••••",
+                        text = if (isBalanceVisible) formatExactCurrency(balance, selectedCurrency) else "••••••••",
                         color = Color.White,
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Filtered by $selectedPeriod",
+                        text = "Opening + all-time income − expense",
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 12.sp
                     )
