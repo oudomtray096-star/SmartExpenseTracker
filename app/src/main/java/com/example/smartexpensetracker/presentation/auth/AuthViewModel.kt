@@ -72,6 +72,18 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    fun updateProfile(name: String, email: String) {
+        val currentUser = (uiState.value as? AuthUiState.Success)?.user ?: return
+        if (name.isBlank() || email.isBlank()) return
+
+        viewModelScope.launch {
+            val result = authRepository.updateProfile(currentUser.userId, name, email)
+            result.onSuccess { updatedUser ->
+                _uiState.value = AuthUiState.Success(updatedUser)
+            }
+        }
+    }
+
     fun signOut() {
         viewModelScope.launch {
             authRepository.signOut()

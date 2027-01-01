@@ -26,7 +26,7 @@
     <string name="dark_mode">Dark Mode</string>
     <string name="account_and_data">Account &amp; Data</string>
     <string name="export_expenses">Export Expenses</string>
-    <string name="csv_report_subtitle">CSV Report (Save to phone)</string>
+    <string name="pdf_report_subtitle">PDF Report (Save to phone)</string>
     <string name="security_and_passcode">Security &amp; Passcode</string>
     <string name="security_subtitle">Fingerprint, PIN</string>
     <string name="sign_out">Sign Out</string>
@@ -38,7 +38,14 @@
     <string name="select_default_currency">Select Default Currency</string>
     <string name="select_language">Select Language</string>
     <string name="export_expense_report">Export Expense Report</string>
-    <string name="export_expense_desc">Choose location on your device to save your expense transactions CSV report.</string>
+    <string name="export_expense_desc">Select export period (Daily or Monthly) to save your expense report as a PDF.</string>
+    <string name="export_type_daily">Daily</string>
+    <string name="export_type_monthly">Monthly</string>
+    <string name="select_date">Select Date</string>
+    <string name="select_month">Select Month</string>
+    <string name="select_year">Select Year</string>
+    <string name="export_pdf">Export PDF</string>
+    <string name="no_transactions_for_period">No transactions found for the selected period.</string>
     <string name="choose_save_location">Choose Save Location</string>
     <string name="notifications_enabled">Notifications enabled.</string>
     <string name="notifications_disabled">Notifications disabled.</string>

@@ -26,7 +26,7 @@
     <string name="dark_mode">មុខងារងងឹត</string>
     <string name="account_and_data">គណនី និង ទិន្នន័យ</string>
     <string name="export_expenses">បញ្ចេញទិន្នន័យចំណាយ</string>
-    <string name="csv_report_subtitle">របាយការណ៍ CSV (រក្សាទុកក្នុងទូរស័ព្ទ)</string>
+    <string name="pdf_report_subtitle">របាយការណ៍ PDF (រក្សាទុកក្នុងទូរស័ព្ទ)</string>
     <string name="security_and_passcode">សុវត្ថិភាព និង លេខកូដសម្ងាត់</string>
     <string name="security_subtitle">ស្នាមម្រាមដៃ, លេខកូដ PIN</string>
     <string name="sign_out">ចាកចេញ</string>
@@ -38,7 +38,14 @@
     <string name="select_default_currency">ជ្រើសរើសរូបិយប័ណ្ណលំនាំដើម</string>
     <string name="select_language">ជ្រើសរើសភាសា</string>
     <string name="export_expense_report">បញ្ចេញរបាយការណ៍ចំណាយ</string>
-    <string name="export_expense_desc">ជ្រើសរើសទីតាំងនៅលើឧបករណ៍របស់អ្នកដើម្បីរក្សាទុករបាយការណ៍ CSV របស់អ្នក។</string>
+    <string name="export_expense_desc">ជ្រើសរើសរយៈពេល (ប្រចាំថ្ងៃ ឬ ប្រចាំខែ) ដើម្បីរក្សាទុករបាយការណ៍ចំណាយជាឯកសារ PDF។</string>
+    <string name="export_type_daily">ប្រចាំថ្ងៃ</string>
+    <string name="export_type_monthly">ប្រចាំខែ</string>
+    <string name="select_date">ជ្រើសរើសថ្ងៃ</string>
+    <string name="select_month">ជ្រើសរើសខែ</string>
+    <string name="select_year">ជ្រើសរើសឆ្នាំ</string>
+    <string name="export_pdf">បញ្ចេញ PDF</string>
+    <string name="no_transactions_for_period">មិនមានប្រតិបត្តិការសម្រាប់រយៈពេលដែលបានជ្រើសរើសទេ។</string>
     <string name="choose_save_location">ជ្រើសរើសទីតាំងរក្សាទុក</string>
     <string name="notifications_enabled">បានបើកការជូនដំណឹង។</string>
     <string name="notifications_disabled">បានបិទការជូនដំណឹង។</string>
