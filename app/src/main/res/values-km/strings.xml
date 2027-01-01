@@ -1,0 +1,77 @@
+<resources>
+    <string name="app_name">SmartExpenseTracker</string>
+    <string name="add_transaction">បន្ថែមប្រតិបត្តិការ</string>
+    <string name="close">បិទ</string>
+    <string name="expense">ចំណាយ</string>
+    <string name="income">ចំណូល</string>
+    <string name="amount">ទឹកប្រាក់</string>
+    <string name="amount_in_khr">ចំនួនទឹកប្រាក់ជា រៀល (៛)</string>
+    <string name="amount_in_usd">ចំនួនទឹកប្រាក់ជា ដុល្លារ ($)</string>
+    <string name="conversion_rate_khr">អត្រាប្តូរប្រាក់ ១ ដុល្លារ = ៤,១០០ រៀល</string>
+    <string name="category">ប្រភេទ</string>
+    <string name="loading_categories">កំពុងផ្ទុកប្រភេទ…</string>
+    <string name="description">ការពិពណ៌នា</string>
+    <string name="description_placeholder">ឧ. ទិញឥវ៉ាន់ផ្សារ</string>
+    <string name="save_transaction">រក្សាទុកប្រតិបត្តិការ</string>
+    <string name="error_amount_greater_than_zero">សូមបញ្ចូលទឹកប្រាក់ធំជាង 0។</string>
+    <string name="error_wait_for_categories">សូមរង់ចាំការផ្ទុកប្រភេទ។</string>
+
+    <!-- Settings Screen -->
+    <string name="settings">ការកំណត់</string>
+    <string name="settings_subtitle">កែសម្រួលចំណង់ចំណូលចិត្តកម្មវិធីរបស់អ្នក</string>
+    <string name="preferences">ចំណង់ចំណូលចិត្ត</string>
+    <string name="default_currency">រូបិយប័ណ្ណលំនាំដើម</string>
+    <string name="language">ភាសា</string>
+    <string name="notifications">ការជូនដំណឹង</string>
+    <string name="dark_mode">មុខងារងងឹត</string>
+    <string name="account_and_data">គណនី និង ទិន្នន័យ</string>
+    <string name="export_expenses">បញ្ចេញទិន្នន័យចំណាយ</string>
+    <string name="csv_report_subtitle">របាយការណ៍ CSV (រក្សាទុកក្នុងទូរស័ព្ទ)</string>
+    <string name="security_and_passcode">សុវត្ថិភាព និង លេខកូដសម្ងាត់</string>
+    <string name="security_subtitle">ស្នាមម្រាមដៃ, លេខកូដ PIN</string>
+    <string name="sign_out">ចាកចេញ</string>
+    <string name="edit_profile">កែប្រែប្រវត្តិរូប</string>
+    <string name="name">ឈ្មោះ</string>
+    <string name="email">អ៊ីមែល</string>
+    <string name="save">រក្សាទុក</string>
+    <string name="cancel">បោះបង់</string>
+    <string name="select_default_currency">ជ្រើសរើសរូបិយប័ណ្ណលំនាំដើម</string>
+    <string name="select_language">ជ្រើសរើសភាសា</string>
+    <string name="export_expense_report">បញ្ចេញរបាយការណ៍ចំណាយ</string>
+    <string name="export_expense_desc">ជ្រើសរើសទីតាំងនៅលើឧបករណ៍របស់អ្នកដើម្បីរក្សាទុករបាយការណ៍ CSV របស់អ្នក។</string>
+    <string name="choose_save_location">ជ្រើសរើសទីតាំងរក្សាទុក</string>
+    <string name="notifications_enabled">បានបើកការជូនដំណឹង។</string>
+    <string name="notifications_disabled">បានបិទការជូនដំណឹង។</string>
+    <string name="notification_permission_denied">សិទ្ធិជូនដំណឹងត្រូវបានបដិសេធ។</string>
+    <string name="expenses_exported_success">បានបញ្ចេញទិន្នន័យចំណាយដោយជោគជ័យ!</string>
+    <string name="failed_to_save_file">បរាជ័យក្នុងការរក្សាទុកឯកសារ៖ </string>
+
+    <!-- Add Budget Dialog -->
+    <string name="edit_category_budget">កែប្រែថវិកាប្រភេទ</string>
+    <string name="set_category_budget">កំណត់ថវិកាប្រភេទ</string>
+    <string name="category_label">ប្រភេទ</string>
+    <string name="select_expense_category">ជ្រើសរើសប្រភេទចំណាយ</string>
+    <string name="no_expense_categories_available">មិនទាន់មានប្រភេទចំណាយនៅឡើយទេ។</string>
+    <string name="all_categories_have_budgets">គ្រប់ប្រភេទចំណាយទាំងអស់មានថវិករួចហើយ។ សូមកែប្រែថវិកាដែលមានស្រាប់។</string>
+    <string name="monthly_limit_label">ដែនកំណត់ប្រចាំខែ (%s)</string>
+    <string name="budget_placeholder">ឧ. 300.00</string>
+    <string name="update_budget">កែប្រែថវិកា</string>
+    <string name="save_budget">រក្សាទុកថវិកា</string>
+    <string name="error_select_expense_category">សូមជ្រើសរើសប្រភេទចំណាយ។</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">ទំព័រដើម</string>
+    <string name="nav_reports">របាយការណ៍</string>
+    <string name="nav_budget">ថវិកា</string>
+    <string name="nav_settings">ការកំណត់</string>
+
+    <!-- Budget Tips & Status -->
+    <string name="budget_tips">💡 យោបល់ថវិកា</string>
+    <string name="see_all">មើលទាំងអស់</string>
+    <string name="no_budget_set_yet">មិនទាន់បានកំណត់ថវិកា</string>
+    <string name="budget_on_track">អ្នកកំពុងស្ថិតនៅលើផ្លូវត្រូវ!</string>
+    <string name="budget_alert">ការជូនដំណឹងថវិកា!</string>
+    <string name="budget_tip_no_budget">ចុច \'+ កំណត់ប្រភេទ\' ដើម្បីកំណត់ថវិកាសម្រាប់ប្រភេទចំណាយរបស់អ្នក។</string>
+    <string name="budget_tip_on_track">បន្តដំណើរទៅមុខទៀត! អ្នកនៅសល់ %1$s ខែនេះ។</string>
+    <string name="budget_tip_exceeded">អ្នកបានលើសថវិកាប្រចាំខែចំនួន %1$s ហើយ។</string>
+</resources>

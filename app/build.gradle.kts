@@ -76,6 +76,9 @@ dependencies {
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
     ksp("com.google.dagger:hilt-compiler:2.59")
 
+    // AppCompat for dynamic localization
+    implementation("androidx.appcompat:appcompat:1.8.0")
+
 
 }
 
